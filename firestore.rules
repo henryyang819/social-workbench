@@ -17,9 +17,12 @@ service cloud.firestore {
     match /settings/{id} { allow read: if member(); allow write: if lead(); }
     match /clients/{id}  { allow read, update: if member(); allow create, delete: if lead(); }
     match /posts/{id} {
-      allow read, write: if member();
+      // 試用期間只有主管能刪除貼文（連同留言）
+      allow read, create, update: if member();
+      allow delete: if lead();
       match /comments/{cid} {
-        allow read, delete: if member();
+        allow read: if member();
+        allow delete: if lead();
         allow create: if member() && request.resource.data.by == email();
       }
     }

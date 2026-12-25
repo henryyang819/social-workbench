@@ -31,7 +31,7 @@ with sync_playwright() as p:
   with g.expect_download() as d:g.click('[data-a=imgdl]')
   print(d.value.suggested_filename);g.fill('#msg','ok');g.click('[data-a=say]');g.wait_for_timeout(100)
   g.click('[data-st=design]');g.wait_for_timeout(200);print(g.inner_text('#now span:last-of-type'));g.screenshot(path='s-dlg.png')
-  g.click('#dlg [data-a=imgrm]');g.click('#dlg [data-a=imgrm]');g.wait_for_timeout(200);print('files left',g.evaluate("[...__S.keys()].filter(x=>x.startsWith('files/')).length"))
+  g.dblclick('#dlg [data-a=imgrm]');g.wait_for_timeout(750);assert g.evaluate("[...__S.keys()].filter(x=>x.startsWith('files/')).length")==1,'連點兩下不應該刪除';g.click('#dlg [data-a=imgrm]');g.wait_for_timeout(200);print('files left',g.evaluate("[...__S.keys()].filter(x=>x.startsWith('files/')).length"))
   for i in range(3):g.click('#now .go');g.wait_for_timeout(150)
   g.click('#now .go');g.wait_for_timeout(150);g.click('#now .go');g.wait_for_timeout(300);print('done, date filled:',g.input_value('#f-date'));g.click('[data-a=close]')
   g.evaluate("location.hash='report'");g.wait_for_timeout(200)
