@@ -22,8 +22,8 @@
 | 集合 | 內容 |
 |---|---|
 | `members/{email 小寫}` | name、role（lead 主管／editor 小編／design 美工／ads 廣告投手）、off（'1' 停用） |
-| `clients/{id}` | name、platforms（fb/ig/th）、owner、designer、quota、budget、contact、note、off |
-| `posts/{id}` | title、client、date、time、due、platforms、status、owner、designer、copy、copyth、brief、src、images[]、last、reach、eng、url |
+| `clients/{id}` | name、platforms（fb/ig/th，委託的平台）、owner_fb／owner_ig／owner_th（各平台小編）、skip_fb／skip_ig／skip_th（'1' 該小編免審）、designer、quota、budget、contact、note、off |
+| `posts/{id}` | title、client、date、time、due、platforms（陣列，只放一個平台）、status、art（'' 未請美工／ask 製圖中／done 圖好了）、owner、designer、copy、brief、fix、fixto（making/copy）、fixn（改圖次數）、src、images[]、last、reach、eng、url |
 | `posts/{id}/comments` | by、text、at、sys（階段變更紀錄） |
 | `files/{id}` | data（JPEG data URL）、post |
 | `metrics/{client}_{YYYY-MM}_{平台}` | fans、reach、eng、clicks |
@@ -31,8 +31,15 @@
 | `reports/{client}_{YYYY-MM}` | summary、next、sent |
 | `settings/app` | brand（月報上的公司名稱） |
 
-貼文階段：copy 文案中 → design 待製圖 → making 製圖中 → review 內部審稿 → client 客戶確認 → ready 待發布 → done 已發布。
+貼文階段：copy 文案中 → design 待製圖 → making 製圖中 → check 小編看圖 → review 內部審稿 → client 客戶確認 → ready 待發布 → done 已發布。
 `ST` 陣列定義每一階段輪到誰，「待辦」頁就是依它算出來的。
+
+接力規則：
+- 一篇貼文只屬於一個平台；同一客戶的每個平台只有一位小編。舊顧客只有 `owner`、舊貼文可能有多個平台和 `copyth`，用 `own()` 和 `pfs()` 相容。
+- 文案和製圖可以同時進行：`status` 留在 copy，`art` 為 ask 時美工也有待辦。
+- 退回一律經過 `reject()`，必須寫修改方向，會顯示在階段框最上面並留在紀錄。
+- 送客戶前要主管審稿；`skips()` 判斷免審（客戶＋平台＋小編），換小編就失效。畫面的 `gated()` 和規則的 `skips` 要一起改。
+- 給客戶的 PDF 由 `makePdf()` 在瀏覽器產生（畫布轉圖片，文字不能複製），只在客戶確認階段出現，不依賴外部服務。
 
 ## 為什麼這樣做
 - **圖片存在 Firestore**：Cloud Storage 需要綁信用卡的 Blaze 方案。所以上傳時縮到長邊 1600、70 萬字元以內（單一文件上限 1 MiB），並在貼文裡存小縮圖，清單不必讀大圖。影片和原始檔用雲端硬碟連結（`src`）。
@@ -53,10 +60,11 @@
 ## 測試
 `python3 tests/test.py`：用假的 Firebase 跑登入、建立、交接、傳圖、月報，最後應印出 `ERR []`。
 `python3 tests/test_safety.py`：測草稿、同時編輯、留言、刪除權限、備份、登入提示，同樣應印出 `ERR []`。
+`python3 tests/test_flow.py [資料夾]`：測各平台小編、同步製圖、退回說明、審稿與免審、PDF，同樣應印出 `ERR []`。
 它們測不到真正的 Google 登入和 Firestore 規則，這兩項要在正式網站上手動確認。
 
 ## 現況與之後的方向
-- 目前是試用版。所有成員看得到全部顧客，只有主管能管理成員、新增或刪除顧客。
+- 目前是試用版。所有成員看得到全部顧客，只有主管能管理成員、新增或刪除顧客、指定各平台小編與免審。
 - 試用期間只有主管能刪除貼文（規則和畫面都有擋），備份也只有主管看得到按鈕。備份是 JSON 檔，還沒有還原功能。
 - 登入維持彈出視窗。網站在 github.io 時，整頁跳轉登入會被 Safari 擋，要搬到 Firebase Hosting 才適合改。
 - 已決定**先不做一鍵發文**。發布時複製文案、下載圖片，再到 Meta Business Suite 發。

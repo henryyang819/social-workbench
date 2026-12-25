@@ -10,7 +10,7 @@ with sync_playwright() as p:
     g.on('pageerror',lambda e:er.append(str(e)));g.route('**/*',lambda r:r.continue_() if r.request.url.startswith(('file','blob')) else r.abort())
     g.add_init_script(path=str(HERE/'mock-firebase.js'));g.goto(U,wait_until='domcontentloaded');g.wait_for_timeout(200);g.set_default_timeout(4000);return g
   def seed(g,role='lead'):
-    g.evaluate("""r=>{const s=(k,v)=>__S.set(k,v);s('members/boss@test.com',{name:'老闆',role:r});s('members/amy@test.com',{name:'Amy',role:'editor'});s('clients/a',{name:'甲',platforms:['fb'],owner:'amy@test.com'});s('posts/p1',{title:'貼文一',client:'a',status:'copy',platforms:['fb'],copy:'原文',brief:'說明',date:'2099-01-01',images:[{id:'f1',th:''}]});s('files/f1',{data:'data:image/jpeg;base64,AAAA',post:'p1'});s('posts/p1/comments/c1',{by:'amy@test.com',text:'嗨',at:1});s('metrics/a_2026-01_fb',{client:'a',month:'2026-01',platform:'fb',reach:5})}""",role)
+    g.evaluate("""r=>{const s=(k,v)=>__S.set(k,v);s('members/boss@test.com',{name:'老闆',role:r});s('members/amy@test.com',{name:'Amy',role:'editor'});s('clients/a',{name:'甲',platforms:['fb'],owner:'amy@test.com'});s('posts/p1',{title:'貼文一',client:'a',status:'copy',platforms:['fb','ig'],copy:'原文',brief:'說明',date:'2099-01-01',images:[{id:'f1',th:''}]});s('files/f1',{data:'data:image/jpeg;base64,AAAA',post:'p1'});s('posts/p1/comments/c1',{by:'amy@test.com',text:'嗨',at:1});s('metrics/a_2026-01_fb',{client:'a',month:'2026-01',platform:'fb',reach:5})}""",role)
     g.click('[data-a=login]');g.wait_for_timeout(200)
   def tab(g,h):g.evaluate(f"location.hash='{h}'");g.wait_for_timeout(100)
   def op(g):tab(g,'board');g.click('[data-a=post][data-id=p1]');g.wait_for_timeout(100)
@@ -28,8 +28,8 @@ with sync_playwright() as p:
   g.click('[data-a=mine]');g.click('[data-a=save]');g.wait_for_timeout(100);ok('留我的',P(g)['copy']=='我的版本' and not opened(g))
   op(g);g.fill('#f-copy','又改');other(g,{'copy':'同事二版'});g.click('[data-a=save]');g.click('[data-a=theirs]');ok('改用同事的',g.input_value('#f-copy')=='同事二版')
   g.click('[data-a=save]');g.wait_for_timeout(100);ok('存檔後關閉',P(g)['copy']=='同事二版' and not opened(g))
-  op(g);g.fill('#f-copy','我三');g.select_option('#f-owner','boss@test.com');g.click('#f-p-ig');other(g,{'copy':'他三','owner':'amy@test.com','platforms':['th']});g.click('[data-a=save]')
-  g.click('[data-a=mine][data-f=copy]');g.click('[data-a=theirs][data-f=owner]');g.click('[data-a=theirs][data-f=platforms]');g.click('[data-a=save]');g.wait_for_timeout(100);q=P(g);ok('多個欄位各自選',(q['copy'],q['owner'],q['platforms'])==('我三','amy@test.com',['th']))
+  op(g);g.fill('#f-copy','我三');g.select_option('#f-owner','boss@test.com');g.click('#f-p-ig');other(g,{'copy':'他三','owner':'amy@test.com','platforms':['ig']});g.click('[data-a=save]')
+  g.click('[data-a=mine][data-f=copy]');g.click('[data-a=theirs][data-f=owner]');g.click('[data-a=theirs][data-f=platforms]');g.click('[data-a=save]');g.wait_for_timeout(100);q=P(g);ok('多個欄位各自選',(q['copy'],q['owner'],q['platforms'])==('我三','amy@test.com',['ig']))
   op(g);g.fill('#msg','還沒送出');g.click('[data-a=close]');ok('留言沒送出會攔下',opened(g))
   g.fill('#f-title','新主題');g.click('[data-a=save]');g.wait_for_timeout(100);ok('存檔不會吃掉留言',opened(g) and g.input_value('#msg')=='還沒送出' and P(g)['title']=='新主題')
   g.click('[data-a=say]');g.wait_for_timeout(100);g.click('[data-a=close]');ok('留言送出後可關閉',not opened(g))
@@ -40,7 +40,7 @@ with sync_playwright() as p:
   other(g,{'copy':'重整期間同事改'});g.click('[data-a=save]');g.wait_for_timeout(100);ok('草稿也會檢查同事的修改',P(g)['copy']=='重整期間同事改')
   g.click('[data-a=close]');g.click('[data-a=drop]');ok('放棄後草稿清掉',not g.is_visible('#drafts') and not g.evaluate("Object.keys(localStorage).some(k=>k.startsWith('draft|'))"))
   g.click('#np');g.fill('#f-title','新的一篇');g.reload(wait_until='domcontentloaded');g.wait_for_timeout(200);seed(g);g.click('#drafts button');ok('新貼文草稿',g.input_value('#f-title')=='新的一篇')
-  g.select_option('#f-client','a');g.click('[data-a=save]');g.wait_for_timeout(150);g.click('[data-a=close]');ok('建立後草稿清掉，只建一篇',not g.is_visible('#drafts') and g.evaluate("[...__S.values()].filter(x=>x.title==='新的一篇').length")==1)
+  g.select_option('#f-client','a');ok('只委託一個平台時自動選好',g.is_checked('#f-p-fb') and g.locator('#pfs input').count()==1 and g.input_value('#f-owner')=='amy@test.com');g.click('[data-a=save]');g.wait_for_timeout(150);g.click('[data-a=close]');ok('建立後草稿清掉，只建一篇',not g.is_visible('#drafts') and g.evaluate("[...__S.values()].filter(x=>x.title==='新的一篇').length")==1)
   tab(g,'report');g.click('[data-a=repedit]');g.fill('#f-summary','重點');g.evaluate("(()=>{const k=document.querySelector('#view h2').textContent.match(/(\\d+) 年 (\\d+)/),m=k[1]+'-'+k[2].padStart(2,'0');window.__m=m;return firebase.firestore().doc('metrics/a_'+m+'_fb').set({client:'a',month:m,platform:'fb',reach:77})})()");g.wait_for_timeout(100);g.click('[data-a=save]');g.wait_for_timeout(100)
   ok('月報不蓋掉同事填的數字',g.evaluate("__S.get('metrics/a_'+__m+'_fb').reach===77&&__S.get('reports/a_'+__m).summary==='重點'"))
   tab(g,'team')

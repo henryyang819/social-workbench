@@ -13,12 +13,30 @@ service cloud.firestore {
     }
     function lead() { return owner() || (member() && get(myPath()).data.role == 'lead'); }
 
+    // 送客戶確認之前要由主管審稿，除非主管把這個客戶、這個平台的小編設為免審
+    function past(s) { return s in ['client', 'ready', 'done']; }
+    function skips(p) {
+      let c = get(/databases/$(database)/documents/clients/$(p.client)).data;
+      let k = p.platforms[0];
+      return c.get('skip_' + k, '') == '1' && p.owner != ''
+        && p.owner == c.get('owner_' + k, c.get('owner', ''));
+    }
+
     match /members/{id}  { allow read: if member(); allow write: if lead(); }
     match /settings/{id} { allow read: if member(); allow write: if lead(); }
-    match /clients/{id}  { allow read, update: if member(); allow create, delete: if lead(); }
+    match /clients/{id} {
+      allow read: if member();
+      allow create, delete: if lead();
+      // 各平台的小編和免審只有主管能改
+      allow update: if lead() || (member() && !request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny(['owner', 'owner_fb', 'owner_ig', 'owner_th', 'skip_fb', 'skip_ig', 'skip_th']));
+    }
     match /posts/{id} {
       // 試用期間只有主管能刪除貼文（連同留言）
-      allow read, create, update: if member();
+      allow read: if member();
+      allow create: if lead() || (member() && !past(request.resource.data.status));
+      allow update: if lead() || (member() && (!past(request.resource.data.status)
+        || past(resource.data.status) || skips(resource.data)));
       allow delete: if lead();
       match /comments/{cid} {
         allow read: if member();
