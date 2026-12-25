@@ -47,7 +47,7 @@ with sync_playwright() as p:
   for img in (0,1):
     with g.expect_download() as d:g.click('[data-a=backup][data-img="1"]' if img else '[data-a=backup]:not([data-img])')
     j=json.load(open(d.value.path(),encoding='utf-8'));ok('備份'+('含圖' if img else ''),len(j['posts'])==2 and j['comments']['p1']['c1']['text']=='嗨' and len(j['members'])==2 and len(j['files'])==img)
-  op(g);x=g.locator('[data-a=del]');x.dblclick();g.wait_for_timeout(750);ok('連點不會刪',P(g) is not None);x.click();g.wait_for_timeout(150);ok('主管可刪除',P(g) is None and not g.evaluate("[...__S.keys()].some(k=>k.startsWith('files/')||k.startsWith('posts/p1'))"))
+  op(g);x=g.locator('[data-a=del]');g.evaluate("document.querySelector('#toast').hidden=true");x.dblclick();g.wait_for_timeout(750);ok('連點不會刪',P(g) is not None);x.click();g.wait_for_timeout(150);ok('主管可刪除',P(g) is None and not g.evaluate("[...__S.keys()].some(k=>k.startsWith('files/')||k.startsWith('posts/p1'))"))
 
   g=new();seed(g,'editor');op(g);ok('小編沒有刪除鈕',g.locator('[data-a=del]').count()==0);g.click('[data-a=close]');tab(g,'team');ok('小編沒有備份鈕',g.locator('[data-a=backup]').count()==0)
 

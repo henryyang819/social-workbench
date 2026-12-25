@@ -62,4 +62,24 @@ with sync_playwright() as p:
   with g.expect_download() as d:g.click('[data-a=pdfget]')
   d.value.save_as(OUT/'out.pdf');raw=(OUT/'out.pdf').read_bytes();ok('是 PDF 檔',raw.startswith(b'%PDF-1.4') and raw.endswith(b'%%EOF') and d.value.suggested_filename.endswith('.pdf'))
   g.click('[data-a=pdfx]');g.evaluate("location.hash='board'");g.wait_for_timeout(100);act(g,'[data-a=post][data-id=x]');act(g,'[data-a=pdf]');g.wait_for_selector('#pdfd[open]',timeout=15000);ok('單篇 PDF','共 1 篇' in g.inner_text('#pdfd'))
+  # 客戶修改：只改文案、只改圖、兩個都改
+  g.click('[data-a=pdfx]');X=lambda:g.evaluate("__S.get('posts/x')")
+  def back(c,a):
+    g.evaluate("firebase.firestore().doc('posts/x').update({status:'client',art:'done'})");g.wait_for_timeout(120);act(g,'#now [data-v=pick]');g.fill('#whyc',c);g.fill('#why',a);act(g,'[data-a=rejgo]');return X()
+  q=back('改日期','');ok('只改文案',(q['status'],q['art'])==('copy','done') and '改日期' in now(g) and '改圖方向' not in now(g) and '文案和圖都好了' in now(g))
+  q=back('','換背景');ok('只改圖',(q['status'],q['art'])==('making','ask') and '換背景' in now(g) and '文案修改方向' not in now(g))
+  q=back('縮短','放大');ok('兩個都改',(q['status'],q['art'],q['fixn'])==('copy','ask',2) and all(x in now(g) for x in('縮短','放大','老闆')));g.screenshot(path=OUT/'both.png')
+  act(g,'#now [data-v=pick]') if g.locator('#now [data-v=pick]').count() else None;g.click('[data-a=close]')
+  # 給客戶看的期限
+  g.evaluate("location.hash='clients'");g.wait_for_timeout(100);ok('舊顧客提醒設定','還沒設定發布前幾天' in g.inner_text('#view'));g.click('[data-a=client]:not([data-id])');g.fill('#f-name','丙店');act(g,'[data-a=save]');ok('新顧客必填天數',g.evaluate("document.querySelector('#dlg').open") and '例如 3' in g.inner_text('#toast'))
+  g.fill('#f-ahead','3');g.uncheck('#f-p-ig');g.uncheck('#f-p-th');g.select_option('#f-owner_fb','amy@test.com');act(g,'[data-a=save]');ok('天數存好',g.evaluate("[...__S.values()].find(x=>x.name==='丙店').ahead")==3)
+  D=lambda n:g.evaluate("n=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}",n)
+  # 一次排多篇
+  g.locator('article',has_text='丙店').locator('[data-a=plan]').click();ok('自動選平台',g.is_checked('#f-p-fb'));g.fill('#f-d0',D(2));act(g,'[data-a=save]');ok('少主題會說明','第 1 篇還少主題' in g.inner_text('#toast'))
+  g.fill('#f-t0','快到了');g.fill('#f-d1',D(40));g.fill('#f-t1','還很久');g.fill('#f-d2',D(3));g.fill('#f-t2','今天要給看');g.screenshot(path=OUT/'plan.png');act(g,'[data-a=save]');g.wait_for_timeout(200)
+  q=one(g,'還很久');ok('一次建立三篇',q and q['status']=='plan' and q['owner']=='amy@test.com' and q['platforms']==['fb'] and one(g,'快到了') and one(g,'今天要給看'));ok('排好後到行事曆','月排程' in g.inner_text('#view') and '快到了' in g.inner_text('#view'));ok('草稿清掉',not g.is_visible('#drafts'));g.evaluate("scrollTo(0,520)");g.screenshot(path=OUT/'month.png')
+  g.evaluate("location.hash='work'");g.wait_for_timeout(100);g.click('[data-a=as][data-id="amy@test.com"]');v=g.inner_text('#view').split('每個人手上')[0];L=[v.find(x) for x in('逾期','快到了','今天要給看','還不用開始','還很久')];ok('依給客戶看的日期排急件',-1 not in L and L==sorted(L));ok('太早的主題不算手上件數','：2 件' in v)
+  act(g,'.item:has-text("快到了")');ok('貼文顯示期限','最晚' in now(g) and '已經過了' in g.inner_text('#cby'));act(g,'#now [data-st=copy]');ok('開始寫文案',one(g,'快到了')['status']=='copy')
+  g.click('[data-a=close]');g.evaluate("location.hash='calendar'");g.wait_for_timeout(100);g.click('[data-a=plan]');g.select_option('#f-client','b');ok('選顧客後帶入唯一平台',g.is_checked('#f-p-fb'));g.fill('#f-t0','草稿主題');g.click('[data-a=prow]');g.fill('#f-t4','第五篇');g.evaluate("document.querySelector('#dlg').close()");g.evaluate("location.reload()");g.wait_for_timeout(400)
+  g.evaluate("()=>{__S.set('members/boss@test.com',{name:'老闆',role:'lead'});__S.set('clients/b',{name:'乙店',platforms:['fb'],owner:'boss@test.com'})}");g.click('[data-a=login]');g.wait_for_timeout(200);g.click('#drafts button');ok('排主題草稿帶回來',g.input_value('#f-t0')=='草稿主題' and g.is_visible('#f-t4') and g.is_checked('#f-p-fb'))
   print('ERR',er,OUT);assert not er,er
