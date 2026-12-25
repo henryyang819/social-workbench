@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 把下面的 email 換成負責人的 Google 帳號（全部小寫）。
+    // 只在 Firebase 主控台裡改，不要把真的 email 存回公開的 GitHub。
+    function owner() { return signed() && email() == 'owner@example.com'; }
+
+    function signed() { return request.auth != null && request.auth.token.email_verified == true; }
+    function email() { return request.auth.token.email.lower(); }
+    function myPath() { return /databases/$(database)/documents/members/$(email()); }
+    function member() {
+      return owner() || (signed() && exists(myPath()) && get(myPath()).data.get('off', '') != '1');
+    }
+    function lead() { return owner() || (member() && get(myPath()).data.role == 'lead'); }
+
+    match /members/{id}  { allow read: if member(); allow write: if lead(); }
+    match /settings/{id} { allow read: if member(); allow write: if lead(); }
+    match /clients/{id}  { allow read, update: if member(); allow create, delete: if lead(); }
+    match /posts/{id} {
+      allow read, write: if member();
+      match /comments/{cid} {
+        allow read, delete: if member();
+        allow create: if member() && request.resource.data.by == email();
+      }
+    }
+    match /files/{id}    { allow read, write: if member(); }
+    match /metrics/{id}  { allow read, write: if member(); }
+    match /ads/{id}      { allow read, write: if member(); }
+    match /reports/{id}  { allow read, write: if member(); }
+  }
+}
