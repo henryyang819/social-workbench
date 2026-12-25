@@ -1,0 +1,59 @@
+# 社群經營工作台：開發說明
+
+社群代操團隊的內部工具，管理 Facebook、Instagram、Threads 貼文從文案到發布的接力，
+另有行事曆、顧客、廣告追蹤和每月成果報告。規模約 20 個帳號，每個客戶每週 1–3 篇。
+使用者與介面都是台灣繁體中文。回覆負責人時請用繁體中文、白話、給可直接照做的步驟；他常用手機操作。
+
+正式網址：https://henryyang819.github.io/social-workbench/
+
+## 絕對不要做
+- 這是**公開**儲存庫。不可放入顧客資料、員工 email、密碼、服務帳戶金鑰。
+- `firestore.rules` 裡的負責人 email 維持 `owner@example.com`，真正的值只存在 Firebase 主控台。
+- 不要要求或儲存粉專密碼。粉專權限走 Meta 商業管理平台。
+- `config.js` 的 Firebase 網頁設定可以公開，保護資料的是規則，不是藏住它。
+
+## 架構
+- 純靜態，沒有建置步驟。推到 `main` 就由 GitHub Pages 上線，約一兩分鐘生效。
+- `index.html`：全部的樣式、畫面和程式。`config.js`：Firebase 設定。`firestore.rules`：規則範本。
+- Firebase（Spark 免費方案）：Google 登入 + Firestore。SDK 用 12.15.0 的 compat 版，從 gstatic 載入。
+- **改了 `firestore.rules` 不會自動生效**，要請負責人到主控台「規則」貼上並發布，並提醒他換回自己的 email。
+
+## 資料（Firestore）
+| 集合 | 內容 |
+|---|---|
+| `members/{email 小寫}` | name、role（lead 主管／editor 小編／design 美工／ads 廣告投手）、off（'1' 停用） |
+| `clients/{id}` | name、platforms（fb/ig/th）、owner、designer、quota、budget、contact、note、off |
+| `posts/{id}` | title、client、date、time、due、platforms、status、owner、designer、copy、copyth、brief、src、images[]、last、reach、eng、url |
+| `posts/{id}/comments` | by、text、at、sys（階段變更紀錄） |
+| `files/{id}` | data（JPEG data URL）、post |
+| `metrics/{client}_{YYYY-MM}_{平台}` | fans、reach、eng、clicks |
+| `ads/{id}` | 走期、預算、花費、成效；以開始日計入月份 |
+| `reports/{client}_{YYYY-MM}` | summary、next、sent |
+| `settings/app` | brand（月報上的公司名稱） |
+
+貼文階段：copy 文案中 → design 待製圖 → making 製圖中 → review 內部審稿 → client 客戶確認 → ready 待發布 → done 已發布。
+`ST` 陣列定義每一階段輪到誰，「待辦」頁就是依它算出來的。
+
+## 為什麼這樣做
+- **圖片存在 Firestore**：Cloud Storage 需要綁信用卡的 Blaze 方案。所以上傳時縮到長邊 1600、70 萬字元以內（單一文件上限 1 MiB），並在貼文裡存小縮圖，清單不必讀大圖。影片和原始檔用雲端硬碟連結（`src`）。
+- **只讀未完成的貼文和近幾個月**：免費方案每天 5 萬次讀取。翻到更早的月份時由 `need()` 擴大範圍。不要改成一次讀全部。
+- **圖片陣列用 arrayUnion / arrayRemove**，避免兩人同時上傳互相覆蓋。
+- **LINE、FB、IG 內建瀏覽器不能用 Google 登入**，`loginPage()` 會引導改用外部瀏覽器。
+- 負責人第一次登入會自動建立自己的主管資料；其他人要先由主管加入名單。
+
+## 寫程式的規則
+- 所有資料庫來的文字放進 HTML 前要經過 `e()`；圖片來源要符合 `JPG` 格式。
+- 寫入一律經過 `wr()`，它負責排隊和錯誤訊息。
+- 中文輸入法選字時不可重畫畫面（`comp` 旗標）。
+- 380px 寬的手機不能左右捲動；淺色、深色都要能讀。
+- 新增集合時，`COL`、`firestore.rules` 和這份說明要一起改。
+
+## 測試
+`python3 tests/test.py`：用假的 Firebase 跑登入、建立、交接、傳圖、月報，最後應印出 `ERR []`。
+它測不到真正的 Google 登入和 Firestore 規則，這兩項要在正式網站上手動確認。
+
+## 現況與之後的方向
+- 目前是試用版。所有成員看得到全部顧客，只有主管能管理成員、新增或刪除顧客。
+- 已決定**先不做一鍵發文**。發布時複製文案、下載圖片，再到 Meta Business Suite 發。
+- 可能的下一步：依負責粉專區分權限、輪到誰就通知（LINE 或 email）、給顧客的確認連結、自動備份。
+- GitHub Pages 不適合長期營運公司網站，正式使用時同一套檔案可搬到 Firebase Hosting。
