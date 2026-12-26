@@ -22,11 +22,11 @@
 | 集合 | 內容 |
 |---|---|
 | `members/{email 小寫}` | name、role（lead 主管／editor 小編／design 美工／ads 廣告投手）、off（'1' 停用） |
-| `clients/{id}` | name、contact、note、fbpage（匯出檔的粉專編號，防止傳錯檔）、see、sync（還沒整理完的合約變更）、contracts：{合約編號: start、end、until（結束時刻毫秒，給規則用）、platforms（fb/ig/th，委託的平台）、owner_fb／owner_ig／owner_th（各平台小編）、skip_fb／skip_ig／skip_th（'1' 該小編免審）、designer、ahead（發布前幾天要給客戶看）、quota、budget}。舊顧客沒有 contracts，條件和 off 直接放在顧客上 |
+| `clients/{id}` | name、contact、note、fbpage（匯出檔的粉專編號，防止傳錯檔）、see、sync（還沒整理完的合約變更）、contracts：{合約編號: start、end、until（結束時刻毫秒，給規則用）、platforms（fb/ig/th，委託的平台）、owner_fb／owner_ig／owner_th（各平台小編）、skip_fb／skip_ig／skip_th（'1' 該小編免審）、designer、ahead（發布前幾天要給客戶看）、quota、budget、gv_fb／gv_ig／gv_th（每月瀏覽數目標）、gf_fb／gf_ig／gf_th（合約結束前的目標追蹤人數）}。舊顧客沒有 contracts，條件和 off 直接放在顧客上 |
 | `posts/{id}` | title、client、contract（合約編號，空白是不在合約期間）、see、cn（顧客名稱，給看不到顧客資料的美工用）、date、time、due、platforms（陣列，只放一個平台）、status、art（'' 未請美工／ask 製圖中／done 圖好了）、owner、designer、copy、brief、fix（改圖方向）、fixc（改文案方向）、fixn（改圖次數）、fixto（舊資料用）、src、images[]、last、views、reach（舊資料）、eng、url、mid（FB 貼文編號）、perf（views、org、paid、viewers、eng、react、cmt、share、v3、v60、asof） |
 | `posts/{id}/comments` | by、text、at、sys（階段變更紀錄） |
 | `files/{id}` | data（JPEG data URL）、post |
-| `metrics/{client}_{YYYY-MM}_{平台}` | fans（追蹤總人數，手動填）、views、gain（新增追蹤）、viewsto／gainto（各自資料到哪天）、asof、eng、clicks、reach（舊資料，不再顯示） |
+| `metrics/{client}_{YYYY-MM}_{平台}` | fans（追蹤總人數，上傳匯出檔時一起填）、views、gain（新增追蹤）、viewsto／gainto（各自資料到哪天）、asof、eng、clicks、reach（舊資料，不再顯示） |
 | `ads/{id}` | 走期、預算、花費、成效；以開始日計入月份 |
 | `reports/{client}_{YYYY-MM}` | summary、next、sent |
 | `settings/app` | brand（月報上的公司名稱） |
@@ -57,7 +57,7 @@
 - 小編和美工會讀自己看得到的全部貼文（加日期條件需要另建索引）。貼文累積到讀取量有壓力時再處理。
 
 顧客卡片右上角的齒輪（`gear()`）是編輯入口：基本資料加上所有合約的清單（`conrows()`），新增、編輯合約都從這裡進去，關掉合約視窗會回到顧客視窗。
-顧客頁的「帳號現況」（`acct()`）顯示各平台追蹤人數、本月與上月瀏覽數，資料來自 `metrics`。Facebook 由 `acctRead()` 上傳「成果」頁的圖表 CSV：UTF-16 或 UTF-8、第一列 `sep=,`、第二列圖表名稱、之後每天一筆，按月加總。檔案沒有粉專名稱，所以和已存的月份、其他顧客比對來防呆；沒有追蹤總數，要手動填；不是從 1 日開始的月份不更新；舊檔不蓋新資料。IG、Threads 目前手動填。
+顧客頁的「帳號現況」（`acct()`）顯示各平台追蹤人數、本月與上月瀏覽數，資料來自 `metrics`。Facebook 由 `acctRead()` 上傳「成果」頁的圖表 CSV：UTF-16 或 UTF-8、第一列 `sep=,`、第二列圖表名稱、之後每天一筆，按月加總。檔案沒有粉專名稱，所以和已存的月份、其他顧客比對來防呆；沒有追蹤總數，上傳時一起填；「Facebook 瀏覽次數」是進入粉專頁面的次數，和「瀏覽次數」不同，會擋下；不是從 1 日開始的月份不更新；舊檔不蓋新資料。**平台數字只能靠上傳匯出檔更新，不提供手動填寫**（負責人的決定，月報視窗也只填摘要），所以 IG、Threads 要等匯出檔支援。和目標的差距由 `gap()` 顯示。月報的互動沒有平台數字時，用當月貼文的互動加總。
 
 更新成效（顧客頁的 `cpage()`）：
 - 上傳 Meta Business Suite 的 Facebook 貼文 CSV（中文欄位、總期間）。`readPerf()` 解析，`pair()` 配對：先看貼文編號，再看網址，最後看文案相似度和日期；不確定的由使用者選，不在系統裡的略過。確認後才寫入。
