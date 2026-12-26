@@ -23,10 +23,10 @@
 |---|---|
 | `members/{email 小寫}` | name、role（lead 主管／editor 小編／design 美工／ads 廣告投手）、off（'1' 停用） |
 | `clients/{id}` | name、contact、note、fbpage（匯出檔的粉專編號，防止傳錯檔）、see、sync（還沒整理完的合約變更）、contracts：{合約編號: start、end、until（結束時刻毫秒，給規則用）、platforms（fb/ig/th，委託的平台）、owner_fb／owner_ig／owner_th（各平台小編）、skip_fb／skip_ig／skip_th（'1' 該小編免審）、designer、ahead（發布前幾天要給客戶看）、quota、budget}。舊顧客沒有 contracts，條件和 off 直接放在顧客上 |
-| `posts/{id}` | title、client、contract（合約編號，空白是不在合約期間）、see、cn（顧客名稱，給看不到顧客資料的美工用）、date、time、due、platforms（陣列，只放一個平台）、status、art（'' 未請美工／ask 製圖中／done 圖好了）、owner、designer、copy、brief、fix（改圖方向）、fixc（改文案方向）、fixn（改圖次數）、fixto（舊資料用）、src、images[]、last、reach、eng、url、mid（FB 貼文編號）、perf（views、org、paid、viewers、eng、react、cmt、share、v3、v60、asof） |
+| `posts/{id}` | title、client、contract（合約編號，空白是不在合約期間）、see、cn（顧客名稱，給看不到顧客資料的美工用）、date、time、due、platforms（陣列，只放一個平台）、status、art（'' 未請美工／ask 製圖中／done 圖好了）、owner、designer、copy、brief、fix（改圖方向）、fixc（改文案方向）、fixn（改圖次數）、fixto（舊資料用）、src、images[]、last、views、reach（舊資料）、eng、url、mid（FB 貼文編號）、perf（views、org、paid、viewers、eng、react、cmt、share、v3、v60、asof） |
 | `posts/{id}/comments` | by、text、at、sys（階段變更紀錄） |
 | `files/{id}` | data（JPEG data URL）、post |
-| `metrics/{client}_{YYYY-MM}_{平台}` | fans、reach、eng、clicks |
+| `metrics/{client}_{YYYY-MM}_{平台}` | fans、views、eng、clicks、reach（舊資料，不再顯示） |
 | `ads/{id}` | 走期、預算、花費、成效；以開始日計入月份 |
 | `reports/{client}_{YYYY-MM}` | summary、next、sent |
 | `settings/app` | brand（月報上的公司名稱） |
@@ -57,14 +57,15 @@
 - 小編和美工會讀自己看得到的全部貼文（加日期條件需要另建索引）。貼文累積到讀取量有壓力時再處理。
 
 顧客卡片右上角的齒輪（`gear()`）是編輯入口：基本資料加上所有合約的清單（`conrows()`），新增、編輯合約都從這裡進去，關掉合約視窗會回到顧客視窗。
-顧客頁的「帳號現況」（`acct()`）顯示各平台追蹤人數、本月與上月瀏覽者，資料來自 `metrics`，目前手動填，之後改成上傳匯出檔（等負責人提供樣本）。
+顧客頁的「帳號現況」（`acct()`）顯示各平台追蹤人數、本月與上月瀏覽數，資料來自 `metrics`，目前手動填，之後改成上傳匯出檔（等負責人提供樣本）。
 
 更新成效（顧客頁的 `cpage()`）：
 - 上傳 Meta Business Suite 的 Facebook 貼文 CSV（中文欄位、總期間）。`readPerf()` 解析，`pair()` 配對：先看貼文編號，再看網址，最後看文案相似度和日期；不確定的由使用者選，不在系統裡的略過。確認後才寫入。
 - 數字是累計值，重傳是覆蓋不是相加。匯出檔的時間看起來是美國太平洋時間，由 `twDate()` 換成台灣日期（這是從實際檔案的發文時段推定）。
-- 同時把瀏覽人數寫進 `reach`、互動寫進 `eng`，供月報的「互動最高的貼文」使用。
+- 同時把觀看次數寫進 `views`、互動寫進 `eng`，供月報的「互動最高的貼文」使用。
 - 顧客頁用 `allOf()` 只讀那一位顧客的全部貼文。只有主管和該顧客的 FB 小編看得到按鈕。
-- 已結束合約的貼文也能更新成效。匯出檔裡有的貼文一定已經發布，所以對到的「待發布」會一起改成「已發布」。FB 已沒有「觸及」，畫面一律寫「瀏覽者」（`rl()`），資料欄位仍叫 `reach`。
+- 已結束合約的貼文也能更新成效。匯出檔裡有的貼文一定已經發布，所以對到的「待發布」會一起改成「已發布」。
+- **畫面只用瀏覽數（次數），不用瀏覽者（人數）**：次數可以跨天、跨貼文相加，人數不行。`perf.viewers` 有存但不顯示。廣告仍用「觸及」，那是廣告後台的名稱。
 - IG、Threads 尚未支援，等負責人提供匯出檔。**客戶的匯出檔不可放進儲存庫。**
 
 ## 為什麼這樣做

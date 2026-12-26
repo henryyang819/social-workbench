@@ -41,8 +41,8 @@ with sync_playwright() as p:
   g.click('[data-a=close]');g.click('[data-a=drop]');ok('放棄後草稿清掉',not g.is_visible('#drafts') and not g.evaluate("Object.keys(localStorage).some(k=>k.startsWith('draft|'))"))
   g.click('#np');g.fill('#f-title','新的一篇');g.reload(wait_until='domcontentloaded');g.wait_for_timeout(200);seed(g);g.click('#drafts button');ok('新貼文草稿',g.input_value('#f-title')=='新的一篇')
   g.select_option('#f-client','a');ok('只委託一個平台時自動選好',g.is_checked('#f-p-fb') and g.locator('#pfs input').count()==1 and g.input_value('#f-owner')=='amy@test.com');g.click('[data-a=save]');g.wait_for_timeout(150);g.click('[data-a=close]');ok('建立後草稿清掉，只建一篇',not g.is_visible('#drafts') and g.evaluate("[...__S.values()].filter(x=>x.title==='新的一篇').length")==1)
-  tab(g,'report');g.click('[data-a=repedit]');g.fill('#f-summary','重點');g.evaluate("(()=>{const k=document.querySelector('#view h2').textContent.match(/(\\d+) 年 (\\d+)/),m=k[1]+'-'+k[2].padStart(2,'0');window.__m=m;return firebase.firestore().doc('metrics/a_'+m+'_fb').set({client:'a',month:m,platform:'fb',reach:77})})()");g.wait_for_timeout(100);g.click('[data-a=save]');g.wait_for_timeout(100)
-  ok('月報不蓋掉同事填的數字',g.evaluate("__S.get('metrics/a_'+__m+'_fb').reach===77&&__S.get('reports/a_'+__m).summary==='重點'"))
+  tab(g,'report');g.click('[data-a=repedit]');g.fill('#f-summary','重點');g.evaluate("(()=>{const k=document.querySelector('#view h2').textContent.match(/(\\d+) 年 (\\d+)/),m=k[1]+'-'+k[2].padStart(2,'0');window.__m=m;return firebase.firestore().doc('metrics/a_'+m+'_fb').set({client:'a',month:m,platform:'fb',views:77})})()");g.wait_for_timeout(100);g.click('[data-a=save]');g.wait_for_timeout(100)
+  ok('月報不蓋掉同事填的數字',g.evaluate("__S.get('metrics/a_'+__m+'_fb').views===77&&__S.get('reports/a_'+__m).summary==='重點'"))
   tab(g,'team')
   for img in (0,1):
     with g.expect_download() as d:g.click('[data-a=backup][data-img="1"]' if img else '[data-a=backup]:not([data-img])')

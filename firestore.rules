@@ -34,7 +34,7 @@ service cloud.firestore {
     function resultsOnly() {
       let a = resource.data;
       let b = request.resource.data;
-      return b.diff(a).affectedKeys().hasOnly(['perf', 'reach', 'eng', 'mid', 'url', 'status'])
+      return b.diff(a).affectedKeys().hasOnly(['perf', 'views', 'reach', 'eng', 'mid', 'url', 'status'])
         && (b.status == a.status || (a.status == 'ready' && b.status == 'done'));
     }
     // 範例資料是虛構的，主管可以整批載入和清除
