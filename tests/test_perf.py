@@ -52,7 +52,14 @@ with sync_playwright() as p:
   ok('數字差很多會提醒','差很多' in upa(daily('x.csv','瀏覽次數',S0,lambda d:99)));ok('別的顧客相同會提醒',g.evaluate("([k,v,d])=>{__S.set('clients/b',{name:'乙店',platforms:['fb'],see:[]});return firebase.firestore().doc('metrics/b_'+k+'_fb').set({client:'b',month:k,platform:'fb',views:v,viewsto:d}).then(()=>1)}",[M0.isoformat()[:7],10*n0,(M1-timedelta(1)).isoformat()]) and (g.wait_for_timeout(100) or '完全相同' in upa(V)))
   if M0+timedelta(9)<T:ok('不完整的月份不更新','不更新那個月' in upa(daily('y.csv','瀏覽次數',M0+timedelta(9),lambda d:1)))
   ok('舊檔案不蓋新資料','不會用舊檔案蓋掉' in upa(daily('o.csv','瀏覽次數',S0,lambda d:3,end=M1-timedelta(3))))
-  ok('選錯圖表會說明','請改選' in upa(daily('p.csv','瀏覽者',S0,lambda d:1)) and '請改選' in upa(daily('p2.csv','Facebook 瀏覽次數',S0,lambda d:1)) and '目前只支援 Facebook' in upa(daily('q.csv','Instagram 追蹤人數',S0,lambda d:1)) and '更新成效' in upa(f) and '同類' in upa(V,V) and '不只一組' in upa(daily('r.csv','瀏覽次數',S0,lambda d:1,cols=2)));g.click('[data-a=pdfx]');ok('放錯按鈕會指路','帳號現況' in up(g,V));g.click('[data-a=pdfx]')
+  def upv(p):
+    if g.locator('#acct-visit').count()==0:g.click('#pdfd [data-a=acct]')
+    g.set_input_files('#acct-visit',p);g.wait_for_timeout(250);return g.inner_text('#pdfd')
+  B4=Mx(M0);ok('總瀏覽次數不能當成進入粉專','完全相同' in upv(V));ok('進入粉專放錯圖表','不是進入粉專次數' in upv(W));ok('比總瀏覽數多會提醒','還多' in upv(daily('v3.csv','瀏覽次數',S0,lambda d:15)))
+  s=upv(daily('v2.csv','瀏覽次數',S0,lambda d:3));ok('進入粉專加總',f'進入粉專 {3*n0}' in s and '瀏覽數 ' not in s);g.screenshot(path=OUT/'visit.png');g.click('[data-a=acctgo]');g.wait_for_timeout(300)
+  z=Mx(M0);ok('只更新進入粉專',z['visits']==3*n0 and all(z.get(k)==B4.get(k) for k in('views','gain','eng','fans','viewsto','asof')) and f'進入粉專 {3*n0}' in g.inner_text('#view'))
+  ok('檔名稱清楚時自動分辨',f'進入粉專 {3*n0}' in upa(daily('v4.csv','Facebook 瀏覽次數',S0,lambda d:3)))
+  ok('選錯圖表會說明','請改選' in upa(daily('p.csv','瀏覽者',S0,lambda d:1)) and '目前只支援 Facebook' in upa(daily('q.csv','Instagram 追蹤人數',S0,lambda d:1)) and '更新成效' in upa(f) and '同類' in upa(V,V) and '不只一組' in upa(daily('r.csv','瀏覽次數',S0,lambda d:1,cols=2)));g.click('[data-a=pdfx]');ok('放錯按鈕會指路','帳號現況' in up(g,V));g.click('[data-a=pdfx]')
   if len(sys.argv)>1:
     L=list(csv.DictReader(open(sys.argv[1],encoding='utf-8-sig',newline='')));from datetime import datetime;from zoneinfo import ZoneInfo as Z
     N=30;ps=[dict(title=f'真{i}',copy=r['標題'],date=datetime.strptime(r['發佈時間'],'%m/%d/%Y %H:%M').replace(tzinfo=Z('America/Los_Angeles')).astimezone(Z('Asia/Taipei')).strftime('%Y-%m-%d')) for i,r in enumerate(L[:N])]
