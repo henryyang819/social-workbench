@@ -22,13 +22,13 @@
 | 集合 | 內容 |
 |---|---|
 | `members/{email 小寫}` | name、role（lead 主管／editor 小編／design 美工／ads 廣告投手）、off（'1' 停用） |
-| `clients/{id}` | name、contact、note、fbpage（匯出檔的粉專編號，防止傳錯檔）、see、sync（還沒整理完的合約變更）、contracts：{合約編號: start、end、until（結束時刻毫秒，給規則用）、platforms（fb/ig/th，委託的平台）、owner_fb／owner_ig／owner_th（各平台小編）、skip_fb／skip_ig／skip_th（'1' 該小編免審）、designer、ahead（發布前幾天要給客戶看）、quota、budget、gv_fb／gv_ig／gv_th（每月瀏覽數目標）、gf_fb／gf_ig／gf_th（合約結束前的目標追蹤人數）}。舊顧客沒有 contracts，條件和 off 直接放在顧客上 |
-| `posts/{id}` | title、client、contract（合約編號，空白是不在合約期間）、see、cn（顧客名稱，給看不到顧客資料的美工用）、date、time、due、platforms（陣列，只放一個平台）、status、art（'' 未請美工／ask 製圖中／done 圖好了）、owner、designer、copy、brief、fix（改圖方向）、fixc（改文案方向）、fixn（改圖次數）、fixto（舊資料用）、src、images[]、last、views、reach（舊資料）、eng、url、mid（FB 貼文編號）、perf（views、org、paid、viewers、eng、react、cmt、share、v3、v60、asof） |
+| `clients/{id}` | name、page（粉專網址，月報用）、contact、note、fbpage（匯出檔的粉專編號，防止傳錯檔）、see、sync（還沒整理完的合約變更）、contracts：{合約編號: start、end、until（結束時刻毫秒，給規則用）、platforms（fb/ig/th，委託的平台）、owner_fb／owner_ig／owner_th（各平台小編）、skip_fb／skip_ig／skip_th（'1' 該小編免審）、designer、ahead（發布前幾天要給客戶看）、quota、base（用系統前這份合約已發幾篇）、budget、gv_fb／gv_ig／gv_th（每月瀏覽數目標）、gf_fb／gf_ig／gf_th（合約結束前的目標追蹤人數）}。舊顧客沒有 contracts，條件和 off 直接放在顧客上 |
+| `posts/{id}` | title、client、contract（合約編號，空白是不在合約期間）、see、cn（顧客名稱，給看不到顧客資料的美工用）、date、time、due、platforms（陣列，只放一個平台）、status、art（'' 未請美工／ask 製圖中／done 圖好了）、owner、designer、copy、idea（主題說明，會給客戶看）、brief（給美工的內部說明，不給客戶）、fix（改圖方向）、fixc（改文案方向）、fixn（改圖次數）、fixto（舊資料用）、src、images[]、last、views、reach（舊資料）、eng、url、mid（FB 貼文編號）、perf（views、org、paid、viewers、eng、react、cmt、share、v3、v60、asof） |
 | `posts/{id}/comments` | by、text、at、sys（階段變更紀錄） |
 | `files/{id}` | data（JPEG data URL）、post |
-| `metrics/{client}_{YYYY-MM}_{平台}` | fans（追蹤總人數，上傳匯出檔時一起填）、views、gain（新增追蹤）、visits（進入粉專頁面的次數）、viewsto／gainto／visitsto（各自資料到哪天）、asof、eng、clicks、reach（舊資料，不再顯示） |
+| `metrics/{client}_{YYYY-MM}_{平台}` | fans（追蹤總人數，上傳匯出檔時一起填）、views、gain（新增追蹤）、visits（進入粉專頁面的次數）、viewsto／gainto／visitsto（各自資料到哪天）、dviews／dvisits（當月每日數字的陣列，從 1 日開始）、asof、eng、clicks、reach（舊資料，不再顯示） |
 | `ads/{id}` | 走期、預算、花費、成效；以開始日計入月份 |
-| `reports/{client}_{YYYY-MM}` | summary、next、sent |
+| `reports/{client}_{YYYY-MM}` | summary、tviews、tposts、tvisits、other、next（各段文字，欄位列在 `RT`）、sent |
 | `settings/app` | brand（月報上的公司名稱） |
 
 貼文階段：plan 已排主題 → copy 文案中 → design 待製圖 → making 製圖中 → check 小編看圖 → review 內部審稿 → client 客戶確認 → ready 待發布 → done 已發布。
@@ -58,6 +58,12 @@
 
 顧客卡片右上角的齒輪（`gear()`）是編輯入口：基本資料加上所有合約的清單（`conrows()`），新增、編輯合約都從這裡進去，關掉合約視窗會回到顧客視窗。
 顧客頁的「帳號現況」（`acct()`）顯示各平台追蹤人數、本月與上月瀏覽數，資料來自 `metrics`。Facebook 由 `acctRead()` 上傳「成果」頁的圖表 CSV：UTF-16 或 UTF-8、第一列 `sep=,`、第二列圖表名稱、之後每天一筆，按月加總。檔案沒有粉專名稱，所以和已存的月份、其他顧客比對來防呆；沒有追蹤總數，上傳時一起填；進入粉專頁面的次數（`visits`）是另一張也叫「瀏覽次數」的圖表，所以有自己的選檔按鈕，並和總瀏覽數比對防呆（還沒看過實際檔案）；不是從 1 日開始的月份不更新；舊檔不蓋新資料。**平台數字只能靠上傳匯出檔更新，不提供手動填寫**（負責人的決定，月報視窗也只填摘要），所以 IG、Threads 要等匯出檔支援。和目標的差距由 `gap()` 顯示。月報的互動沒有平台數字時，用當月貼文的互動加總。
+
+月報（`calc()` 算數字、`repBody()` 排版、`autoT()` 草擬文字、`repText()` 文字版）：
+- 順序：目標達成、本月重點、追蹤與瀏覽、貼文成效、進入粉專、其他事項、下月規劃。沒寫的段落不出現，還缺什麼由 `repTodo()` 顯示在月報上方，不會給客戶看到。廣告暫緩，不放進月報。
+- 合約累計篇數要讀那位顧客的全部貼文（`withAll()`），並加上 `base`；合約是整數個月時才算總目標，避免給客戶不確定的數字。
+- 追蹤總人數上傳時要選算在哪個月，因為月報通常隔月初才做。
+- 每日圖表 `line()` 是線圖，文字用 HTML 才不會在手機縮小。粉絲年齡、性別、城市只能截圖，決定不放。
 
 更新成效（顧客頁的 `cpage()`）：
 - 上傳 Meta Business Suite 的 Facebook 貼文 CSV（中文欄位、總期間）。`readPerf()` 解析，`pair()` 配對：先看貼文編號，再看網址，最後看文案相似度和日期；不確定的由使用者選，不在系統裡的略過。確認後才寫入。
@@ -90,6 +96,7 @@
 `python3 tests/test_flow.py [資料夾]`：測各平台小編、排主題、給客戶看的期限、同步製圖、退回說明、審稿與免審、PDF，同樣應印出 `ERR []`。
 `python3 tests/test_perf.py [匯出檔]`：測更新成效的解析、配對和防呆，同樣應印出 `ERR []`。
 `python3 tests/test_scope.py [資料夾]`：測合約、續約、換小編和查看範圍，同樣應印出 `ERR []`。
+`python3 tests/test_report.py [資料夾]`：測月報的目標、累計、趨勢圖、草擬和下月規劃，同樣應印出 `ERR []`。
 它們測不到真正的 Google 登入和 Firestore 規則，這兩項要在正式網站上手動確認。
 
 ## 現況與之後的方向

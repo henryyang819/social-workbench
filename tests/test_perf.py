@@ -46,7 +46,7 @@ with sync_playwright() as p:
     elif g.locator('#acct-file').count()==0:g.click('#pdfd [data-a=acct]')
     g.set_input_files('#acct-file',list(f));g.wait_for_timeout(250);return g.inner_text('#pdfd')
   V=daily('v.csv','瀏覽次數',S0,lambda d:10 if d<M1 else 20);W=daily('w.csv','Facebook 追蹤人數',S0,lambda d:2,'utf-8-sig')
-  s=upa(V,W);ok('按月加總',f'瀏覽數 {20*n1}' in s and f'新增追蹤 {2*n0}' in s and '沒有粉專名稱' in s and (Mx(M1) or {}).get('views') is None);g.screenshot(path=OUT/'acct.png');g.fill('#f-acctfans','1234');g.click('[data-a=acctgo]');g.wait_for_timeout(300)
+  s=upa(V,W);ok('按月加總',f'瀏覽數 {20*n1}' in s and f'新增追蹤 {2*n0}' in s and '沒有粉專名稱' in s and (Mx(M1) or {}).get('views') is None);g.screenshot(path=OUT/'acct.png');g.fill('#f-acctfans','1234');g.select_option('#f-acctfm',M1.isoformat()[:7]);g.click('[data-a=acctgo]');g.wait_for_timeout(300)
   a,z=Mx(M1),Mx(M0);ok('寫入各月，不動其他欄位',(a['views'],a['gain'],a['fans'],z['views'],z['eng'],z['fans'])==(20*n1,2*n1,1234,10*n0,55,900) and a['client']=='a' and a['see']);s=g.inner_text('#view');ok('帳號現況顯示','1,234' in s and f'新增追蹤 {2*n0}' in s)
   ok('不能手動填數字',g.locator('[data-a=figs]').count()==0 and '填寫數字' not in s)
   ok('數字差很多會提醒','差很多' in upa(daily('x.csv','瀏覽次數',S0,lambda d:99)));ok('別的顧客相同會提醒',g.evaluate("([k,v,d])=>{__S.set('clients/b',{name:'乙店',platforms:['fb'],see:[]});return firebase.firestore().doc('metrics/b_'+k+'_fb').set({client:'b',month:k,platform:'fb',views:v,viewsto:d}).then(()=>1)}",[M0.isoformat()[:7],10*n0,(M1-timedelta(1)).isoformat()]) and (g.wait_for_timeout(100) or '完全相同' in upa(V)))
