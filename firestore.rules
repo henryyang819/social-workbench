@@ -21,11 +21,24 @@ service cloud.firestore {
     function client(id) { return get(/databases/$(database)/documents/clients/$(id)).data; }
     function post(id) { return get(/databases/$(database)/documents/posts/$(id)).data; }
 
-    // 合約結束後，小編和美工只能看，不能改
+    // 合約結束後，那份合約和它的貼文就是紀錄，所有人都只能看，包括主管
+    function running(id, k) {
+      let all = client(id).get('contracts', {});
+      return !(k in all) || request.time.toMillis() <= all[k].until;
+    }
     function open(p) {
-      let k = p.get('contract', '');
-      let all = client(p.client).get('contracts', {});
-      return k == '' || !(k in all) || request.time.toMillis() <= all[k].until;
+      return p.get('contract', '') == '' || !exists(/databases/$(database)/documents/clients/$(p.client))
+        || running(p.client, p.contract);
+    }
+    // 範例資料是虛構的，主管可以整批載入和清除
+    function sample(p) { return p.get('demo', false) == true; }
+    // 一次只能改一份合約，而且要是還沒結束的；結束的合約不能改也不能移除
+    function contractsKept() {
+      let old = resource.data.get('contracts', {});
+      let d = request.resource.data.get('contracts', {}).diff(old);
+      return d.removedKeys().size() == 0 && (d.changedKeys().size() == 0
+        || (d.changedKeys().hasOnly([request.resource.data.sync.con])
+          && request.time.toMillis() <= old[request.resource.data.sync.con].until));
     }
     function working(id) {
       let p = post(id);
@@ -49,29 +62,35 @@ service cloud.firestore {
       allow read: if lead() || mine() || (member() && role('ads'));
       allow create, delete: if lead();
       // 合約、小編、免審和查看範圍只有主管能改
-      allow update: if lead() || (mine() && request.resource.data.diff(resource.data).affectedKeys()
+      allow update: if (lead() && contractsKept()) || (mine() && request.resource.data.diff(resource.data).affectedKeys()
         .hasOnly(['contact', 'note', 'fbpage']));
     }
     match /posts/{id} {
       allow read: if lead() || mine();
-      allow create: if lead() || (giving() && email() in client(request.resource.data.client).see
+      allow create: if (lead() && (sample(request.resource.data) || open(request.resource.data))) || (giving() && email() in client(request.resource.data.client).see
         && open(request.resource.data) && !past(request.resource.data.status));
-      allow update: if lead() || (mine() && open(resource.data) && (!past(request.resource.data.status)
+      // 換小編或改合約時，系統仍要能更新「誰看得到」
+      allow update: if (lead() && ((open(resource.data) && open(request.resource.data))
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['see', 'cn', 'contract'])))
+        || (mine() && open(resource.data) && open(request.resource.data) && (!past(request.resource.data.status)
         || past(resource.data.status) || skips(resource.data)));
       // 試用期間只有主管能刪除貼文（連同留言）
-      allow delete: if lead();
+      allow delete: if lead() && (sample(resource.data) || open(resource.data));
       match /comments/{cid} {
         allow read: if lead() || (member() && email() in post(id).see);
-        allow delete: if lead();
-        allow create: if request.resource.data.by == email() && (lead() || (member() && working(id)));
+        allow delete: if lead() && (sample(post(id)) || open(post(id)));
+        allow create: if (lead() && sample(request.resource.data))
+          || (request.resource.data.by == email() && ((lead() && open(post(id))) || (member() && working(id))));
       }
     }
     // 圖片只能一張一張讀，編號只有看得到貼文的人才知道
     match /files/{id} {
       allow get: if member();
       allow list: if lead();
-      allow create: if lead() || (member() && working(request.resource.data.post));
-      allow delete: if lead() || (member() && working(resource.data.post));
+      allow create: if (lead() && (sample(request.resource.data) || open(post(request.resource.data.post))))
+        || (member() && working(request.resource.data.post));
+      allow delete: if (lead() && (sample(resource.data) || sample(post(resource.data.post)) || open(post(resource.data.post))))
+        || (member() && working(resource.data.post));
     }
     match /metrics/{id} { allow read: if lead() || mine(); allow create: if lead() || giving(); allow update: if lead() || (mine() && giving()); allow delete: if lead(); }
     match /reports/{id} { allow read: if lead() || mine(); allow create: if lead() || giving(); allow update: if lead() || (mine() && giving()); allow delete: if lead(); }
