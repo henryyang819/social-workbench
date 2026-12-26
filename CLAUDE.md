@@ -22,8 +22,8 @@
 | 集合 | 內容 |
 |---|---|
 | `members/{email 小寫}` | name、role（lead 主管／editor 小編／design 美工／ads 廣告投手）、off（'1' 停用） |
-| `clients/{id}` | name、platforms（fb/ig/th，委託的平台）、owner_fb／owner_ig／owner_th（各平台小編）、skip_fb／skip_ig／skip_th（'1' 該小編免審）、designer、ahead（發布前幾天要給客戶看）、quota、budget、contact、note、off |
-| `posts/{id}` | title、client、date、time、due、platforms（陣列，只放一個平台）、status、art（'' 未請美工／ask 製圖中／done 圖好了）、owner、designer、copy、brief、fix（改圖方向）、fixc（改文案方向）、fixn（改圖次數）、fixto（舊資料用）、src、images[]、last、reach、eng、url |
+| `clients/{id}` | name、platforms（fb/ig/th，委託的平台）、owner_fb／owner_ig／owner_th（各平台小編）、skip_fb／skip_ig／skip_th（'1' 該小編免審）、designer、ahead（發布前幾天要給客戶看）、quota、budget、contact、note、off、fbpage（匯出檔的粉專編號，防止傳錯檔） |
+| `posts/{id}` | title、client、date、time、due、platforms（陣列，只放一個平台）、status、art（'' 未請美工／ask 製圖中／done 圖好了）、owner、designer、copy、brief、fix（改圖方向）、fixc（改文案方向）、fixn（改圖次數）、fixto（舊資料用）、src、images[]、last、reach、eng、url、mid（FB 貼文編號）、perf（views、org、paid、viewers、eng、react、cmt、share、v3、v60、asof） |
 | `posts/{id}/comments` | by、text、at、sys（階段變更紀錄） |
 | `files/{id}` | data（JPEG data URL）、post |
 | `metrics/{client}_{YYYY-MM}_{平台}` | fans、reach、eng、clicks |
@@ -43,6 +43,13 @@
 - 退回一律經過 `reject()`，必須寫修改方向，會顯示在階段框最上面並留在紀錄。
 - 送客戶前要主管審稿；`skips()` 判斷免審（客戶＋平台＋小編），換小編就失效。畫面的 `gated()` 和規則的 `skips` 要一起改。
 - 給客戶的 PDF 由 `makePdf()` 在瀏覽器產生（畫布轉圖片，文字不能複製），只在客戶確認階段出現，不依賴外部服務。
+
+更新成效（顧客頁的 `cpage()`）：
+- 上傳 Meta Business Suite 的 Facebook 貼文 CSV（中文欄位、總期間）。`readPerf()` 解析，`pair()` 配對：先看貼文編號，再看網址，最後看文案相似度和日期；不確定的由使用者選，不在系統裡的略過。確認後才寫入。
+- 數字是累計值，重傳是覆蓋不是相加。匯出檔的時間看起來是美國太平洋時間，由 `twDate()` 換成台灣日期（這是從實際檔案的發文時段推定）。
+- 同時把瀏覽人數寫進 `reach`、互動寫進 `eng`，供月報的「互動最高的貼文」使用。
+- 顧客頁用 `allOf()` 只讀那一位顧客的全部貼文。只有主管和該顧客的 FB 小編看得到按鈕。
+- IG、Threads 尚未支援，等負責人提供匯出檔。**客戶的匯出檔不可放進儲存庫。**
 
 ## 為什麼這樣做
 - **圖片存在 Firestore**：Cloud Storage 需要綁信用卡的 Blaze 方案。所以上傳時縮到長邊 1600、70 萬字元以內（單一文件上限 1 MiB），並在貼文裡存小縮圖，清單不必讀大圖。影片和原始檔用雲端硬碟連結（`src`）。
@@ -64,6 +71,7 @@
 `python3 tests/test.py`：用假的 Firebase 跑登入、建立、交接、傳圖、月報，最後應印出 `ERR []`。
 `python3 tests/test_safety.py`：測草稿、同時編輯、留言、刪除權限、備份、登入提示，同樣應印出 `ERR []`。
 `python3 tests/test_flow.py [資料夾]`：測各平台小編、排主題、給客戶看的期限、同步製圖、退回說明、審稿與免審、PDF，同樣應印出 `ERR []`。
+`python3 tests/test_perf.py [匯出檔]`：測更新成效的解析、配對和防呆，同樣應印出 `ERR []`。
 它們測不到真正的 Google 登入和 Firestore 規則，這兩項要在正式網站上手動確認。
 
 ## 現況與之後的方向
