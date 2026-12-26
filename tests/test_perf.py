@@ -32,6 +32,8 @@ with sync_playwright() as p:
   ok('舊檔案會提醒','比上次上傳的舊' in up(g,f));g.click('[data-a=perf][data-id]:visible >> nth=-1')
   ok('別的粉專會擋','粉專不同' in up(g,make('b.csv',[row(1,LONG,'01/02/2020 20:00',page='901')])));ok('每日資料會擋','總期間' in up(g,make('c.csv',[R[0],R[0]])));ok('不對的檔案會說明','少了這些欄位' in up(g,make('d.csv',[['1']],['Post ID'])));g.click('[data-a=pdfx]')
   g=new('editor',posts,'amy@test.com');ok('不是負責的小編不能更新',g.locator('[data-a=perf]').count()==0);g=new('editor',posts);ok('負責的小編可以更新',g.locator('[data-a=perf]').count()==1)
+  g.evaluate("()=>{const c=(a,b)=>({start:a,end:b,until:1,platforms:['fb'],owner_fb:'boss@test.com'});__S.set('clients/a',{name:'甲店',see:['boss@test.com'],contracts:{x:c('2019-12-01','2020-12-31')}});__S.set('posts/p0',{...__S.get('posts/p0'),contract:'x',status:'ready'});return firebase.firestore().doc('posts/p1').update({contract:'x'})}");g.wait_for_timeout(150)
+  s=up(g,f);ok('合約結束後仍可更新，待發布會改成已發布','改成「已發布」' in s);g.click('[data-a=perfgo]');g.wait_for_timeout(300);q=P(g,0);ok('舊合約成效寫入',q['status']=='done' and q['perf']['views']==5000 and q['copy']==LONG)
   if len(sys.argv)>1:
     L=list(csv.DictReader(open(sys.argv[1],encoding='utf-8-sig',newline='')));from datetime import datetime;from zoneinfo import ZoneInfo as Z
     N=30;ps=[dict(title=f'真{i}',copy=r['標題'],date=datetime.strptime(r['發佈時間'],'%m/%d/%Y %H:%M').replace(tzinfo=Z('America/Los_Angeles')).astimezone(Z('Asia/Taipei')).strftime('%Y-%m-%d')) for i,r in enumerate(L[:N])]

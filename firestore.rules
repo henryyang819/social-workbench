@@ -30,6 +30,13 @@ service cloud.firestore {
       return p.get('contract', '') == '' || !exists(/databases/$(database)/documents/clients/$(p.client))
         || running(p.client, p.contract);
     }
+    // 結束的合約只能用匯出檔更新成效：數字、貼文編號、網址，以及把待發布改成已發布
+    function resultsOnly() {
+      let a = resource.data;
+      let b = request.resource.data;
+      return b.diff(a).affectedKeys().hasOnly(['perf', 'reach', 'eng', 'mid', 'url', 'status'])
+        && (b.status == a.status || (a.status == 'ready' && b.status == 'done'));
+    }
     // 範例資料是虛構的，主管可以整批載入和清除
     function sample(p) { return p.get('demo', false) == true; }
     // 一次只能改一份合約，而且要是還沒結束的；結束的合約不能改也不能移除
@@ -71,7 +78,9 @@ service cloud.firestore {
         && open(request.resource.data) && !past(request.resource.data.status));
       // 換小編或改合約時，系統仍要能更新「誰看得到」
       allow update: if (lead() && ((open(resource.data) && open(request.resource.data))
-          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['see', 'cn', 'contract'])))
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['see', 'cn', 'contract'])
+          || resultsOnly()))
+        || (mine() && resultsOnly())
         || (mine() && open(resource.data) && open(request.resource.data) && (!past(request.resource.data.status)
         || past(resource.data.status) || skips(resource.data)));
       // 試用期間只有主管能刪除貼文（連同留言）
