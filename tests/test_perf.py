@@ -14,7 +14,7 @@ with sync_playwright() as p:
   def new(role,posts,owner='boss@test.com'):
     g=b.new_context(viewport={'width':390,'height':800}).new_page();g.set_default_timeout(5000);g.on('pageerror',lambda e:er.append(str(e)));g.route('**/*',lambda r:r.continue_() if r.request.url.startswith('file') else r.abort())
     g.add_init_script(path=str(HERE/'mock-firebase.js'));g.goto(U,wait_until='domcontentloaded');g.wait_for_timeout(200)
-    g.evaluate("([r,o,P])=>{__S.set('members/boss@test.com',{name:'我',role:r});__S.set('clients/a',{name:'甲店',platforms:['fb','ig'],owner_fb:o,ahead:2});P.forEach((p,i)=>__S.set('posts/p'+i,{client:'a',platforms:['fb'],status:'done',images:[],...p}))}",[role,owner,posts]);g.click('[data-a=login]');g.wait_for_timeout(200);g.evaluate("location.hash='clients'");g.wait_for_timeout(100);g.click('[data-a=copen]');g.wait_for_timeout(150);return g
+    g.evaluate("([r,o,P])=>{__S.set('members/boss@test.com',{name:'我',role:r});__S.set('clients/a',{name:'甲店',platforms:['fb','ig'],owner_fb:o,owner_ig:'boss@test.com',ahead:2,see:['boss@test.com',o]});P.forEach((p,i)=>__S.set('posts/p'+i,{client:'a',platforms:['fb'],status:'done',images:[],see:['boss@test.com'],...p}))}",[role,owner,posts]);g.click('[data-a=login]');g.wait_for_timeout(200);g.evaluate("location.hash='clients'");g.wait_for_timeout(100);g.click('[data-a=copen]');g.wait_for_timeout(150);return g
   def up(g,f):
     if not g.evaluate("document.querySelector('#pdfd').open"):g.click('[data-a=perf]')
     g.set_input_files('#perf-file',f);g.wait_for_timeout(300);return g.inner_text('#pdfd')

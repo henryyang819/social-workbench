@@ -10,7 +10,7 @@ with sync_playwright() as p:
     g.on('pageerror',lambda e:er.append(str(e)));g.route('**/*',lambda r:r.continue_() if r.request.url.startswith(('file','blob')) else r.abort())
     g.add_init_script(path=str(HERE/'mock-firebase.js'));g.goto(U,wait_until='domcontentloaded');g.wait_for_timeout(200);g.set_default_timeout(4000);return g
   def seed(g,role='lead'):
-    g.evaluate("""r=>{const s=(k,v)=>__S.set(k,v);s('members/boss@test.com',{name:'老闆',role:r});s('members/amy@test.com',{name:'Amy',role:'editor'});s('clients/a',{name:'甲',platforms:['fb'],owner:'amy@test.com'});s('posts/p1',{title:'貼文一',client:'a',status:'copy',platforms:['fb','ig'],copy:'原文',brief:'說明',date:'2099-01-01',images:[{id:'f1',th:''}]});s('files/f1',{data:'data:image/jpeg;base64,AAAA',post:'p1'});s('posts/p1/comments/c1',{by:'amy@test.com',text:'嗨',at:1});s('metrics/a_2026-01_fb',{client:'a',month:'2026-01',platform:'fb',reach:5})}""",role)
+    g.evaluate("""r=>{const s=(k,v)=>__S.set(k,v);s('members/boss@test.com',{name:'老闆',role:r});s('members/amy@test.com',{name:'Amy',role:'editor'});s('clients/a',{name:'甲',platforms:['fb'],owner:'amy@test.com',see:['amy@test.com','boss@test.com']});s('posts/p1',{see:['amy@test.com','boss@test.com'],title:'貼文一',client:'a',status:'copy',platforms:['fb','ig'],copy:'原文',brief:'說明',date:'2099-01-01',images:[{id:'f1',th:''}]});s('files/f1',{data:'data:image/jpeg;base64,AAAA',post:'p1'});s('posts/p1/comments/c1',{by:'amy@test.com',text:'嗨',at:1});s('metrics/a_2026-01_fb',{client:'a',month:'2026-01',platform:'fb',reach:5})}""",role)
     g.click('[data-a=login]');g.wait_for_timeout(200)
   def tab(g,h):g.evaluate(f"location.hash='{h}'");g.wait_for_timeout(100)
   def op(g):tab(g,'board');g.click('[data-a=post][data-id=p1]');g.wait_for_timeout(100)

@@ -13,7 +13,7 @@ with sync_playwright() as p:
     g.add_init_script(path=str(HERE/'mock-firebase.js'));g.goto(U,wait_until='domcontentloaded');g.wait_for_timeout(200)
     g.evaluate("""([who,role])=>{const s=(k,v)=>__S.set(k,v);
      for(const[m,n,r]of[['amy','Amy','editor'],['dee','Dee','design'],['lin','林主管','lead']])s('members/'+m+'@test.com',{name:n,role:r});s('members/boss@test.com',{name:who,role});
-     s('clients/a',{name:'甲店',platforms:['fb','ig'],owner_fb:'amy@test.com',owner_ig:'boss@test.com',designer:'dee@test.com'});s('clients/b',{name:'乙店',platforms:['fb'],owner:'boss@test.com',designer:'dee@test.com'});}""",[who,role])
+     s('clients/a',{name:'甲店',platforms:['fb','ig'],owner_fb:'amy@test.com',owner_ig:'boss@test.com',designer:'dee@test.com',see:['amy@test.com','boss@test.com','dee@test.com']});s('clients/b',{name:'乙店',platforms:['fb'],owner:'boss@test.com',designer:'dee@test.com',see:['amy@test.com','boss@test.com','dee@test.com']});}""",[who,role])
     g.click('[data-a=login]');g.wait_for_timeout(200);return g
   one=lambda g,t:g.evaluate("t=>[...__S].filter(x=>x[0].startsWith('posts/')&&x[1].title===t).map(x=>({...x[1],id:x[0].slice(6)}))[0]",t)
   now=lambda g:g.inner_text('#now')
@@ -24,12 +24,11 @@ with sync_playwright() as p:
     m.move(a['x']+40,a['y']+20);m.down();m.move(a['x']+60,a['y']+30,steps=4);m.move(b['x']+60,b['y']+60,steps=8);m.move(b['x']+64,b['y']+64,steps=3);m.up();g.wait_for_timeout(200)
 
   # 一般小編（Ig 是自己負責）
-  g=new('小編','editor');g.click('#np');ok('沒選顧客時列出全部平台',g.locator('#pfs input').count()==3)
+  g=new('小編','editor');g.click('#np');ok('沒選顧客時只列自己負責的平台',g.locator('#pfs input').count()==2)
   g.fill('#f-title','貼文');act(g,'[data-a=save]');ok('要選顧客',one(g,'貼文') is None)
-  g.select_option('#f-client','a');ok('只列委託的平台',g.locator('#pfs input').count()==2);act(g,'[data-a=save]');ok('要選平台',one(g,'貼文') is None)
-  g.check('#f-p-fb');ok('FB 帶入 FB 小編',g.input_value('#f-owner')=='amy@test.com');g.check('#f-p-ig');ok('換平台就換小編',g.input_value('#f-owner')=='boss@test.com' and g.input_value('#f-designer')=='dee@test.com')
+  g.select_option('#f-client','a');ok('小編只能選自己負責的平台',g.locator('#pfs input').count()==1 and g.is_checked('#f-p-ig') and g.input_value('#f-owner')=='boss@test.com')
   g.reload(wait_until='domcontentloaded');g.wait_for_timeout(200)
-  g.evaluate("""()=>{const s=(k,v)=>__S.set(k,v);s('members/boss@test.com',{name:'小編',role:'editor'});s('members/amy@test.com',{name:'Amy',role:'editor'});s('members/dee@test.com',{name:'Dee',role:'design'});s('members/lin@test.com',{name:'林主管',role:'lead'});s('clients/a',{name:'甲店',platforms:['fb','ig'],owner_fb:'amy@test.com',owner_ig:'boss@test.com',designer:'dee@test.com'});s('clients/b',{name:'乙店',platforms:['fb'],owner:'boss@test.com',designer:'dee@test.com'})}""")
+  g.evaluate("""()=>{const s=(k,v)=>__S.set(k,v);s('members/boss@test.com',{name:'小編',role:'editor'});s('members/amy@test.com',{name:'Amy',role:'editor'});s('members/dee@test.com',{name:'Dee',role:'design'});s('members/lin@test.com',{name:'林主管',role:'lead'});s('clients/a',{name:'甲店',platforms:['fb','ig'],owner_fb:'amy@test.com',owner_ig:'boss@test.com',designer:'dee@test.com',see:['amy@test.com','boss@test.com','dee@test.com']});s('clients/b',{name:'乙店',platforms:['fb'],owner:'boss@test.com',designer:'dee@test.com',see:['amy@test.com','boss@test.com','dee@test.com']})}""")
   g.click('[data-a=login]');g.wait_for_timeout(200);g.click('#drafts button');ok('新貼文草稿記得平台',g.is_checked('#f-p-ig'))
   act(g,'[data-a=save]');q=one(g,'貼文');ok('一篇一個平台',q['platforms']==['ig'])
   act(g,'[data-a=art][data-v=ask]');ok('沒寫說明不能請美工',not one(g,'貼文').get('art'))
@@ -49,8 +48,11 @@ with sync_playwright() as p:
   g.select_option('#f-owner','amy@test.com');act(g,'[data-a=save]');act(g,'.card');ok('換成別的小編就不免審',g.locator('#now [data-st=client]').count()==0)
 
   # 主管設定與 PDF
-  g=new('老闆','lead');g.evaluate("location.hash='clients'");g.wait_for_timeout(100);g.click('[data-a=client][data-id=a]');ok('沒委託的平台不顯示',not g.is_visible('#f-owner_th') and g.is_visible('#f-owner_ig'))
-  g.select_option('#f-skip_fb','1');g.select_option('#f-owner_fb','boss@test.com');ok('換小編會取消免審',g.input_value('#f-skip_fb')=='');g.select_option('#f-skip_fb','1');g.screenshot(path=OUT/'client.png');act(g,'[data-a=save]');ok('免審存好',g.evaluate("__S.get('clients/a').skip_fb+__S.get('clients/a').owner_fb")=='1boss@test.com')
+  g=new('老闆','lead');g.click('#np');g.fill('#f-title','選平台');g.select_option('#f-client','a');ok('主管可選委託的平台',g.locator('#pfs input').count()==2);act(g,'[data-a=save]');ok('要選平台',one(g,'選平台') is None)
+  g.check('#f-p-fb');ok('FB 帶入 FB 小編',g.input_value('#f-owner')=='amy@test.com');g.check('#f-p-ig');ok('換平台就換小編',g.input_value('#f-owner')=='boss@test.com' and g.input_value('#f-designer')=='dee@test.com');g.click('[data-a=close]');g.click('[data-a=drop]') if g.locator('[data-a=drop]').is_visible() else None
+  D=lambda n:g.evaluate("n=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}",n)
+  g.evaluate("location.hash='clients'");g.wait_for_timeout(100);g.click('[data-a=con][data-c=a]');ok('沒委託的平台不顯示',not g.is_visible('#f-owner_th') and g.is_visible('#f-owner_ig'))
+  g.select_option('#f-skip_fb','1');g.select_option('#f-owner_fb','boss@test.com');ok('換小編會取消免審',g.input_value('#f-skip_fb')=='');g.select_option('#f-skip_fb','1');g.fill('#f-start',D(-30));g.fill('#f-end',D(300));g.fill('#f-ahead','2');g.screenshot(path=OUT/'client.png');act(g,'[data-a=save]');g.wait_for_timeout(200);ok('免審存好',g.evaluate("(k=>k.skip_fb+k.owner_fb)(Object.values(__S.get('clients/a').contracts)[0])")=='1boss@test.com')
   g.evaluate("""async()=>{const im=(w,h,c,t)=>{const k=document.createElement('canvas');k.width=w;k.height=h;const x=k.getContext('2d');x.fillStyle=c;x.fillRect(0,0,w,h);x.fillStyle='#fff';x.font='bold 200px sans-serif';x.fillText(t,80,300);return k.toDataURL('image/jpeg',.8)};
    [['f1',1200,1200,'#b0460b'],['f2',1080,1350,'#08706b'],['f3',1600,900,'#6b45b8']].forEach((f,i)=>__S.set('files/'+f[0],{data:im(f[1],f[2],f[3],String(i+1))}));
    const d=firebase.firestore(),P={client:'a',status:'client',owner:'boss@test.com',time:'19:30'};
@@ -71,8 +73,8 @@ with sync_playwright() as p:
   q=back('縮短','放大');ok('兩個都改',(q['status'],q['art'],q['fixn'])==('copy','ask',2) and all(x in now(g) for x in('縮短','放大','老闆')));g.screenshot(path=OUT/'both.png')
   act(g,'#now [data-v=pick]') if g.locator('#now [data-v=pick]').count() else None;g.click('[data-a=close]')
   # 給客戶看的期限
-  g.evaluate("location.hash='clients'");g.wait_for_timeout(100);ok('舊顧客提醒設定','還沒設定發布前幾天' in g.inner_text('#view'));g.click('[data-a=client]:not([data-id])');g.fill('#f-name','丙店');act(g,'[data-a=save]');ok('新顧客必填天數',g.evaluate("document.querySelector('#dlg').open") and '例如 3' in g.inner_text('#toast'))
-  g.fill('#f-ahead','3');g.uncheck('#f-p-ig');g.uncheck('#f-p-th');g.select_option('#f-owner_fb','amy@test.com');act(g,'[data-a=save]');ok('天數存好',g.evaluate("[...__S.values()].find(x=>x.name==='丙店').ahead")==3)
+  g.evaluate("location.hash='clients'");g.wait_for_timeout(100);ok('舊顧客提醒設定','還沒設定發布前幾天' in g.inner_text('#view'));g.click('[data-a=client]:not([data-id])');g.fill('#f-name','丙店');g.fill('#f-start',D(-5));g.fill('#f-end',D(200));act(g,'[data-a=save]');ok('新顧客必填天數',g.evaluate("document.querySelector('#dlg').open") and '例如 3' in g.inner_text('#toast'))
+  g.fill('#f-ahead','3');g.uncheck('#f-p-ig');g.uncheck('#f-p-th');g.select_option('#f-owner_fb','amy@test.com');act(g,'[data-a=save]');ok('天數存好',g.evaluate("Object.values([...__S.values()].find(x=>x.name==='丙店').contracts).map(k=>k.ahead)[0]")==3)
   D=lambda n:g.evaluate("n=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}",n)
   # 一次排多篇
   g.locator('article',has_text='丙店').locator('[data-a=plan]').click();ok('自動選平台',g.is_checked('#f-p-fb'));g.fill('#f-d0',D(2));act(g,'[data-a=save]');ok('少主題會說明','第 1 篇還少主題' in g.inner_text('#toast'))
@@ -81,5 +83,5 @@ with sync_playwright() as p:
   g.evaluate("location.hash='work'");g.wait_for_timeout(100);g.click('[data-a=as][data-id="amy@test.com"]');v=g.inner_text('#view').split('每個人手上')[0];L=[v.find(x) for x in('逾期','快到了','今天要給看','還不用開始','還很久')];ok('依給客戶看的日期排急件',-1 not in L and L==sorted(L));ok('太早的主題不算手上件數','：2 件' in v)
   act(g,'.item:has-text("快到了")');ok('貼文顯示期限','最晚' in now(g) and '已經過了' in g.inner_text('#cby'));act(g,'#now [data-st=copy]');ok('開始寫文案',one(g,'快到了')['status']=='copy')
   g.click('[data-a=close]');g.evaluate("location.hash='calendar'");g.wait_for_timeout(100);g.click('[data-a=plan]');g.select_option('#f-client','b');ok('選顧客後帶入唯一平台',g.is_checked('#f-p-fb'));g.fill('#f-t0','草稿主題');g.click('[data-a=prow]');g.fill('#f-t4','第五篇');g.evaluate("document.querySelector('#dlg').close()");g.evaluate("location.reload()");g.wait_for_timeout(400)
-  g.evaluate("()=>{__S.set('members/boss@test.com',{name:'老闆',role:'lead'});__S.set('clients/b',{name:'乙店',platforms:['fb'],owner:'boss@test.com'})}");g.click('[data-a=login]');g.wait_for_timeout(200);g.click('#drafts button');ok('排主題草稿帶回來',g.input_value('#f-t0')=='草稿主題' and g.is_visible('#f-t4') and g.is_checked('#f-p-fb'))
+  g.evaluate("()=>{__S.set('members/boss@test.com',{name:'老闆',role:'lead'});__S.set('clients/b',{name:'乙店',platforms:['fb'],owner:'boss@test.com',see:['amy@test.com','boss@test.com','dee@test.com']})}");g.click('[data-a=login]');g.wait_for_timeout(200);g.click('#drafts button');ok('排主題草稿帶回來',g.input_value('#f-t0')=='草稿主題' and g.is_visible('#f-t4') and g.is_checked('#f-p-fb'))
   print('ERR',er,OUT);assert not er,er

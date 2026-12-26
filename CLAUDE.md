@@ -22,8 +22,8 @@
 | 集合 | 內容 |
 |---|---|
 | `members/{email 小寫}` | name、role（lead 主管／editor 小編／design 美工／ads 廣告投手）、off（'1' 停用） |
-| `clients/{id}` | name、platforms（fb/ig/th，委託的平台）、owner_fb／owner_ig／owner_th（各平台小編）、skip_fb／skip_ig／skip_th（'1' 該小編免審）、designer、ahead（發布前幾天要給客戶看）、quota、budget、contact、note、off、fbpage（匯出檔的粉專編號，防止傳錯檔） |
-| `posts/{id}` | title、client、date、time、due、platforms（陣列，只放一個平台）、status、art（'' 未請美工／ask 製圖中／done 圖好了）、owner、designer、copy、brief、fix（改圖方向）、fixc（改文案方向）、fixn（改圖次數）、fixto（舊資料用）、src、images[]、last、reach、eng、url、mid（FB 貼文編號）、perf（views、org、paid、viewers、eng、react、cmt、share、v3、v60、asof） |
+| `clients/{id}` | name、contact、note、fbpage（匯出檔的粉專編號，防止傳錯檔）、see、sync（還沒整理完的合約變更）、contracts：{合約編號: start、end、until（結束時刻毫秒，給規則用）、platforms（fb/ig/th，委託的平台）、owner_fb／owner_ig／owner_th（各平台小編）、skip_fb／skip_ig／skip_th（'1' 該小編免審）、designer、ahead（發布前幾天要給客戶看）、quota、budget}。舊顧客沒有 contracts，條件和 off 直接放在顧客上 |
+| `posts/{id}` | title、client、contract（合約編號，空白是不在合約期間）、see、cn（顧客名稱，給看不到顧客資料的美工用）、date、time、due、platforms（陣列，只放一個平台）、status、art（'' 未請美工／ask 製圖中／done 圖好了）、owner、designer、copy、brief、fix（改圖方向）、fixc（改文案方向）、fixn（改圖次數）、fixto（舊資料用）、src、images[]、last、reach、eng、url、mid（FB 貼文編號）、perf（views、org、paid、viewers、eng、react、cmt、share、v3、v60、asof） |
 | `posts/{id}/comments` | by、text、at、sys（階段變更紀錄） |
 | `files/{id}` | data（JPEG data URL）、post |
 | `metrics/{client}_{YYYY-MM}_{平台}` | fans、reach、eng、clicks |
@@ -44,11 +44,23 @@
 - 送客戶前要主管審稿；`skips()` 判斷免審（客戶＋平台＋小編），換小編就失效。畫面的 `gated()` 和規則的 `skips` 要一起改。
 - 給客戶的 PDF 由 `makePdf()` 在瀏覽器產生（畫布轉圖片，文字不能複製），只在客戶確認階段出現，不依賴外部服務。
 
+合約：
+- 顧客可有多份合約，期間不能重疊，中間可以間斷。貼文依發布日歸到合約，由 `stamp()` 寫入。過往貼文不補登。
+- `flat()` 把目前的合約條件攤平到顧客上，所以多數程式直接用 `c.platforms`、`own(c,k)`；跟某一天有關的用 `at(c,日期)`，月報用 `inMonth(c,月份)`。全部合約都結束時 `off` 自動為 '1'。
+- 合約結束後小編和美工只能看不能改，主管仍可改：畫面用 `locked()`，規則用 `open()`。
+
+查看範圍（主管看全部；小編看自己負責的平台；美工看被指派的貼文；廣告投手看顧客和廣告）：
+- posts、clients、metrics、reports、ads 都有 `see`（email 陣列），規則和查詢都靠它。非主管的查詢一定要帶 `where('see','array-contains',me)`，否則整個查詢會被規則拒絕。新增或修改這些資料時要寫 `see`（`seeP()`、`seeM()`、`seeC()`）。
+- 一份貼文的 see 是那份合約和之後各份合約裡同平台的小編、美工，未發布時再加上目前負責的人。所以新小編看得到同平台以前的貼文，新合約換人後舊小編仍看得到舊合約。同一份合約中途換人，舊小編就看不到。
+- 合約變更後由主管的瀏覽器執行 `sync()` 重算；中斷時 `sync` 欄位會留著，下次主管登入由 `sweep()` 接續。沒有 `see` 的舊資料也由 `sweep()` 補。
+- 小編和美工會讀自己看得到的全部貼文（加日期條件需要另建索引）。貼文累積到讀取量有壓力時再處理。
+
 更新成效（顧客頁的 `cpage()`）：
 - 上傳 Meta Business Suite 的 Facebook 貼文 CSV（中文欄位、總期間）。`readPerf()` 解析，`pair()` 配對：先看貼文編號，再看網址，最後看文案相似度和日期；不確定的由使用者選，不在系統裡的略過。確認後才寫入。
 - 數字是累計值，重傳是覆蓋不是相加。匯出檔的時間看起來是美國太平洋時間，由 `twDate()` 換成台灣日期（這是從實際檔案的發文時段推定）。
 - 同時把瀏覽人數寫進 `reach`、互動寫進 `eng`，供月報的「互動最高的貼文」使用。
 - 顧客頁用 `allOf()` 只讀那一位顧客的全部貼文。只有主管和該顧客的 FB 小編看得到按鈕。
+- 小編不能更新已結束合約的貼文，由主管更新。FB 已沒有「觸及」，畫面一律寫「瀏覽者」（`rl()`），資料欄位仍叫 `reach`。
 - IG、Threads 尚未支援，等負責人提供匯出檔。**客戶的匯出檔不可放進儲存庫。**
 
 ## 為什麼這樣做
@@ -72,12 +84,13 @@
 `python3 tests/test_safety.py`：測草稿、同時編輯、留言、刪除權限、備份、登入提示，同樣應印出 `ERR []`。
 `python3 tests/test_flow.py [資料夾]`：測各平台小編、排主題、給客戶看的期限、同步製圖、退回說明、審稿與免審、PDF，同樣應印出 `ERR []`。
 `python3 tests/test_perf.py [匯出檔]`：測更新成效的解析、配對和防呆，同樣應印出 `ERR []`。
+`python3 tests/test_scope.py [資料夾]`：測合約、續約、換小編和查看範圍，同樣應印出 `ERR []`。
 它們測不到真正的 Google 登入和 Firestore 規則，這兩項要在正式網站上手動確認。
 
 ## 現況與之後的方向
-- 目前是試用版。所有成員看得到全部顧客，只有主管能管理成員、新增或刪除顧客、指定各平台小編與免審。
+- 目前是試用版。查看範圍見上面。只有主管能管理成員、新增或刪除顧客、管理合約、指定各平台小編與免審。
 - 試用期間只有主管能刪除貼文（規則和畫面都有擋），備份也只有主管看得到按鈕。備份是 JSON 檔，還沒有還原功能。
 - 登入維持彈出視窗。網站在 github.io 時，整頁跳轉登入會被 Safari 擋，要搬到 Firebase Hosting 才適合改。
 - 已決定**先不做一鍵發文**。發布時複製文案、下載圖片，再到 Meta Business Suite 發。
-- 可能的下一步：依負責粉專區分權限、輪到誰就通知（LINE 或 email）、給顧客的確認連結、自動備份。
+- 可能的下一步：輪到誰就通知（LINE 或 email）、給顧客的確認連結、自動備份。
 - GitHub Pages 不適合長期營運公司網站，正式使用時同一套檔案可搬到 Firebase Hosting。
