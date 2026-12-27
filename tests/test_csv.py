@@ -35,7 +35,9 @@ with sync_playwright() as p:
     x=g.locator('.hc',has_text='完全無關的一段字');assert x.count()==1 and '888 瀏覽數' in x.inner_text() and x.locator('[data-a=post]').count()==1;print('link fixed')
     g.reload(wait_until='domcontentloaded');W(4500);hosp();n=g.locator('.hc').count();x=U_.locator('[data-a=delgone]');x.click();x.click();W(500);assert U_.count()==0;print('deleted')
     role('boss');go('todo');go('client');g.locator('.box',has_text='暖陽').locator('[data-a=hist]').click();W(500)
-    g.click('[data-a=nums][data-f=ig]');g.fill('#f-fans','2850');g.fill('#f-v0','12000');g.click('[data-a=save]');W(300);print(g.locator('.acc').nth(1).inner_text().replace('\n',' '))
+    g.click('[data-a=nums][data-f=ig]');g.fill('#f-fans','2850');g.fill('#f-v0','12000');g.fill('#f-e0','400');g.fill('#f-e1','500');g.click('[data-a=save]');W(300);print(g.locator('.acc').nth(1).inner_text().replace('\n',' '));x=g.locator('.acc').nth(1).inner_text();assert '（達成率 42.86%）' in x and '400 本月互動數' in x and '500 上月互動數' in x and '達成率' not in x.split('上月瀏覽數')[1].split('本月互動數')[0],x
+    x=g.locator('.acc').first;assert x.locator('.ac5>div').count()==5 and '今年' not in x.inner_text() and '填寫，' not in x.inner_text() and '貼文互動加總' in x.inner_text(),x.inner_text()
+    d=datetime.date.today().replace(day=1);open(P+'eng.csv','wb').write(('sep=,\n"內容互動次數"\n"日期","Primary"\n"%sT00:00:00","77"\n'%d).encode('utf-16'));up('eng.csv');g.click('[data-a=csvgo]');W(400);assert '77 本月互動數' in x.inner_text()
     g.select_option('#hf','ig');W(150);print('ig only',g.locator('.hc').count());g.locator('.hc [data-a=post]').first.click();W(300);print('dialog',g.inner_text('#act h2'));g.click('.dh [data-a=close]')
     role('yating');go('client');g.locator('.box',has_text='暖陽').locator('[data-a=hist]').click();W(300);print('editor platforms',g.locator('.acc h3').all_inner_texts())
   finally: g.screenshot(path=P+'last.png');print('ERR',er)
