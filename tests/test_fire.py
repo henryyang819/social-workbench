@@ -40,7 +40,7 @@ with sync_playwright() as p:
   def sure(g,s):g.click(s);g.click(s)
   try:
     g=enter('nobody');t('不能使用' in g.inner_text('main') and not docs('members'),'路人登入被擋，也沒有寫入資料')
-    o=enter('owner');t('設定' in o.inner_text('#nav'),'負責人第一次登入自動成為最高管理者')
+    o=enter('owner');t('設定' in o.inner_text('#nav') and '專案進度' in o.inner_text('#nav'),'負責人第一次登入自動成為最高管理者')
     go(o,'setup')
     for m,r in(('ed','editor'),('ed2','editor'),('art','design')):o.click('button.pri[data-a=mem]');save(o,email=E(m),name={'ed':'小編甲','ed2':'小編乙','art':'美工丙'}[m],role=r)
     y=date.today();cm=y.strftime('%Y-%m');nm=f'{y.year+y.month//12}-{y.month%12+1:02d}'

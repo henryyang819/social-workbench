@@ -6,12 +6,13 @@
 正式網址：https://henryyang819.github.io/social-workbench/
 
 ## 目前進度（接手先看）
-`new-platform` 分支的畫面和流程**已由負責人試用、確認過**。權限規則、Firebase 讀寫、草稿、同時修改、備份、瀏覽次數防呆都已完成，並在 Firebase 官方模擬器上用三種身分跑過完整流程。還沒完成：
+`new-platform` 分支的是**已上線**的版本（`main` 和它同步）。權限規則、Firebase 讀寫、草稿、同時修改、備份、瀏覽次數防呆都已完成，並在 Firebase 官方模擬器上用三種身分跑過完整流程。功能還在依負責人的意見增修：
 
-1. **上線**。負責人確認後才合併到 `main`。**`main` 一更新，正式網站約兩分鐘後就換掉**，沒有他明確說「上線」不要合併。
-2. 真正的 Google 登入和正式資料庫只能在上線後由負責人確認，模擬器測不到。
+1. 修改先放 `new-platform`，負責人確認後才合併到 `main`。**`main` 一更新，正式網站約兩分鐘後就換掉**，沒有他明確說「上線」不要合併。
+2. 真正的 Google 登入和正式資料庫模擬器測不到，要由負責人在正式網站確認（還沒回報結果）。
+3. 負責人用 `?demo` 的測試資料決定要改什麼，登入頁和設定頁都有入口。新功能要一起補 `demo.js`。測試資料不可寫進正式資料庫（規則也會擋）。
 
-上線步驟要一起說明：負責人到 Firebase 主控台「規則」貼上整份 `firestore.rules`、把 `owner@example.com` 換回自己的 email、發布，再合併。規則檔裡**保留了舊版規則**，所以先發布規則不會影響舊網站；舊網站確定不用後才能刪那一段。新平台一開始是空的，成員、顧客、合約要重新建立。要換回舊版，就把 `main` 還原成 `old-workbench` 的內容，規則不用動。
+規則有改時要一起說明：負責人到 Firebase 主控台「規則」貼上整份 `firestore.rules`、把 `owner@example.com` 換回自己的 email、發布，再合併。規則檔裡**保留了舊版規則**，所以先發布規則不會影響舊網站；舊網站確定不用後才能刪那一段。新平台一開始是空的，成員、顧客、合約要重新建立。要換回舊版，就把 `main` 還原成 `old-workbench` 的內容，規則不用動。
 
 ## 絕對不要做
 - 這是**公開**儲存庫。不可放入顧客資料、客戶的匯出檔、員工 email、密碼、服務帳戶金鑰。
@@ -26,6 +27,7 @@ Firebase 是 Spark 免費方案，SDK 12.15.0 compat，從 gstatic 載入。網�
 ## 角色與權限
 | | 最高管理者 admin | 小編 editor | 美工 design |
 |---|---|---|---|
+| 專案進度 | 全部 | 看不到 | 看不到 |
 | 待辦、貼文製作 | 全部 | 自己負責的專案 | 指派給自己的貼文 |
 | 主題規劃 | 全部 | 自己負責的專案 | 看不到 |
 | 顧客、合約、專案 | 可改 | 只能看自己的 | 看不到 |
@@ -96,7 +98,7 @@ Firebase 是 Spark 免費方案，SDK 12.15.0 compat，從 gstatic 載入。網�
 - LINE、FB、IG 內建瀏覽器不能用 Google 登入，由 `loginPage()` 引導。
 
 ## 測試
-`python3 tests/test_flow.py`、`python3 tests/test_csv.py`：只測試用模式。
+`python3 tests/test_flow.py`、`python3 tests/test_csv.py`、`python3 tests/test_demo.py`：只測試用模式。
 `tests/firebase.sh`：在 Firebase 官方模擬器上跑 `test_rules.cjs`（權限，允許和拒絕都測）和 `test_fire.py`（多人同時操作的完整流程）。第一次會下載工具到 `~/.cache/sp-emulator`，需要 Java 21。
 最後都應印出 `ERR []`。真正的 Google 登入測不到。
 
