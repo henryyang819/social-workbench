@@ -25,4 +25,5 @@ with sync_playwright() as p:
   for r in('yating','xiaoyu'):
     g.select_option('#as',r+'@example.com');g.wait_for_timeout(300);assert '專案進度' not in g.inner_text('#nav');g.evaluate("location.hash='progress'");g.wait_for_timeout(200);assert '各專案進度' not in g.inner_text('main')
   assert g.get_attribute('#demo a','href')=='./'
+  g.select_option('#as','boss@example.com');g.evaluate("location.hash='todo'");g.wait_for_selector('.nums');assert '還沒按「已發文」' in g.inner_text('main');g.evaluate("location.hash='make'");g.wait_for_selector('text=其他月份的逾期')
   print('ERR',er);assert not er
