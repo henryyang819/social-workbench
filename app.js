@@ -204,15 +204,15 @@ const histRows = p => { const H = S.history.filter(h => h.project === p.id), use
 // 同一平台可能跨好幾份合約，每日數據合併來看；同一天以最新上傳的為準
 const dayMap = (f, title) => { const ids = cprj(f).map(p => p.id), o = {}; for (const d of S.daily.filter(d => ids.includes(d.project) && d.title === title).sort((a, b) => (a.up || 0) - (b.up || 0))) Object.assign(o, d.d); return o; };
 const msum = (o, m) => { const k = Object.keys(o).filter(x => x.startsWith(m)); return k.length ? k.reduce((n, x) => n + o[x], 0) : null; };
-const mviews = (f, m) => msum(dayMap(f, VW), m) ?? dayMap(f, MV)[m] ?? null;
-// 帳號整體互動：上傳的每日檔 → 手動填寫 → 都沒有時，用當月貼文的互動加總並註明
+// 帳號整體數字：FB 只認上傳的檔案；IG 還沒有檔案可用，先用手動填的。沒有就留空，不拿貼文加總代替
+const mviews = (f, m) => msum(dayMap(f, VW), m) ?? (f === 'ig' ? dayMap(f, MV)[m] : null) ?? null;
 const MI = '每月互動數（手動）', dint = f => [...new Set(S.daily.map(d => d.title))].filter(t => /互動/.test(t) && t !== MI).sort().map(t => dayMap(f, t)).find(o => Object.keys(o).length) || {};
-const mint = (f, m) => { const a = msum(dint(f), m) ?? dayMap(f, MI)[m]; if (a != null) return [a, 0]; const H = cprj(f).flatMap(histRows).filter(h => h.has && h.date.startsWith(m)); return H.length ? [tot(H, 'eng'), 1] : [null, 0]; };
+const mint = (f, m) => msum(dint(f), m) ?? (f === 'ig' ? dayMap(f, MI)[m] : null) ?? null;
 const acct = f => {
-  const L = cprj(f); if (!L.length) return ''; const p = L.find(x => live(x, today().slice(0, 7))) || L[0], ed = L.some(mine), t = today().slice(0, 7), b = mon(t, -1), F = Object.entries(dayMap(f, FANS)).sort().at(-1), V_ = Object.keys(dayMap(f, VW)).sort().at(-1) || F?.[0], v = mviews(f, t), [n0, s0] = mint(f, t), [n1, s1] = mint(f, b), c = (n, l, x) => `<div><b>${n}</b> <span class="nw">${l}</span><br><small>${x || ''}</small></div>`;
-  const goal = (n, g) => g ? `每月目標 ${num(g)}${n != null ? `<span class="nw">（達成率 ${(n / g * 100).toFixed(2)}%）</span>` : ''}` : '', sum = (x, y) => [x, y && '貼文互動加總'].filter(Boolean).join('<br>');
+  const L = cprj(f); if (!L.length) return ''; const p = L.find(x => live(x, today().slice(0, 7))) || L[0], ed = L.some(mine), t = today().slice(0, 7), b = mon(t, -1), F = Object.entries(dayMap(f, FANS)).sort().at(-1), V_ = Object.keys(dayMap(f, VW)).sort().at(-1) || F?.[0], v = mviews(f, t), n0 = mint(f, t), c = (n, l, x) => `<div><b>${n}</b> <span class="nw">${l}</span><br><small>${x || ''}</small></div>`;
+  const goal = (n, g) => g ? `每月目標 ${num(g)}${n != null ? `<span class="nw">（達成率 ${(n / g * 100).toFixed(2)}%）</span>` : ''}` : '';
   return `<div class="acc"><div class="row"><h3>${PN[f]}</h3><small>${V_ ? `資料到 ${md(V_)}` : ''}</small>${ed ? `<span class="row sp">${f === 'fb' ? '<label class="btn pri">上傳 Facebook 數據<input type="file" id="csv" accept=".csv,text/csv" multiple hidden></label>' : ''}<button data-a="nums" data-f="${f}">填寫數字</button></span>` : ''}</div>
-    <div class="ac4 ac5">${c(F ? num(F[1]) : '—', '追蹤人數', p.tFans ? `目標 ${num(p.tFans)}` : '')}${c(num(v), '本月瀏覽數', goal(v, p.tViews))}${c(num(mviews(f, b)), '上月瀏覽數')}${c(num(n0), '本月互動數', sum(goal(n0, p.tEng), s0))}${c(num(n1), '上月互動數', sum('', s1))}</div>${f === 'fb' ? monthly(f) : ''}</div>`;
+    <div class="ac4 ac5">${c(F ? num(F[1]) : '—', '追蹤人數', p.tFans ? `目標 ${num(p.tFans)}` : '')}${c(num(v), '本月瀏覽數', goal(v, p.tViews))}${c(num(mviews(f, b)), '上月瀏覽數')}${c(num(n0), '本月互動數', goal(n0, p.tEng))}${c(num(mint(f, b)), '上月互動數')}</div>${f === 'fb' ? monthly(f) : ''}</div>`;
 };
 const monthly = f => { const L = cprj(f), T = [...new Set(S.daily.filter(d => L.some(p => p.id === d.project)).map(d => d.title))].filter(t => t !== FANS && t !== MV && t !== MI); if (!T.length) return ''; const M = [...new Set(T.flatMap(t => Object.keys(dayMap(f, t)).map(k => k.slice(0, 7))))].sort().reverse().slice(0, 24), R = L.flatMap(histRows), nm_ = t => /追蹤人數/.test(t) ? '新增追蹤' : t === VW ? '帳號總瀏覽' : t; return `<details data-d="mon-${f}"${dopen['mon-' + f] ? ' open' : ''}><summary>每月明細</summary><div class="scroll"><table><thead><tr><th class="name">月份</th>${T.map(t => `<th class="n">${e(nm_(t))}</th>`).join('')}<th class="n">貼文瀏覽</th><th class="n">貼文互動</th><th class="n">影片觀看</th><th class="n">發文</th></tr></thead>${M.map(m => { const x = R.filter(h => h.date.startsWith(m)), y = x.filter(h => h.has); return `<tr><td class="name">${m.replace('-', '/')}</td>${T.map(t => `<td class="n">${num(msum(dayMap(f, t), m))}</td>`).join('')}<td class="n">${y.length ? num(tot(y, 'views')) : '—'}</td><td class="n">${y.length ? num(tot(y, 'eng')) : '—'}</td><td class="n">${y.some(h => h.video) ? num(tot(y, 'v3')) : '—'}</td><td class="n">${x.length}</td></tr>`; }).join('')}</table></div><small>以日曆月份計算。帳號總瀏覽是當月每天的加總；貼文瀏覽、互動、影片觀看是當月發布的貼文到目前為止的累計，算法不同，不能直接相減。</small></details>`; };
 // 這一天有被上傳過的 CSV 涵蓋到，卻沒有這篇，才提醒小編檢查
@@ -250,11 +250,17 @@ const vkind = (f, k) => {
   return '';
 };
 const vpick = () => { for (const [i, f] of dg.files.entries()) { const n = $('#vw-' + i); if (!n) continue; f.warn = f.pick ? vkind(f, f.pick) : ''; if (f.warn !== n._w) { n._w = f.warn; f.sure = false; n.innerHTML = f.warn ? `<b class="hot">${f.warn}</b><label class="ck"><input type="checkbox" data-vs="${i}">我核對過了，沒有選錯</label>` : ''; } } };
+// 每日檔只留合約開始之後的日子；need 是這次至少要從哪天開始下載（1 月時要含去年 12 月，上月的數字才完整）
+const cutDaily = (f, s0) => {
+  const K = Object.keys(f.d).filter(k => k >= s0).sort(), cut = Object.keys(f.d).length - K.length, need = [[today().slice(0, 4) + '-01-01', mon(today().slice(0, 7), -1) + '-01'].sort()[0], s0].sort()[1];
+  if (!K.length) return { ...f, kind: 'bad', why: `檔案裡都是合約開始（${s0.slice(0, 7).replace('-', '/')}）之前的資料。` };
+  return { ...f, d: Object.fromEntries(K.map(k => [k, f.d[k]])), from: K[0], to: K.at(-1), sum: K.reduce((n, k) => n + f.d[k], 0), cut, late: K[0] > need ? need : '' };
+};
 const readCsv = async fs => {
-  const Q_ = cprj('fb').filter(mine), Fs = []; for (const f of fs) Fs.push({ name: f.name, ...Csv.read(await f.arrayBuffer()) }); const page = Q_.find(p => p.page)?.page;
+  const Q_ = cprj('fb').filter(mine), s0 = cprj('fb').map(p => p.start).sort()[0] + '-01', Fs = []; for (const f of fs) { const x = Csv.read(await f.arrayBuffer()); Fs.push({ name: f.name, ...(x.kind === 'daily' ? cutDaily(x, s0) : x) }); } const page = Q_.find(p => p.page)?.page;
   let ok = 0; const plan_ = Fs.map(f => {
     if (f.kind === 'bad') return { ...f, msg: `<b class="hot">不能匯入</b>：${e(f.why)}` };
-    if (f.kind === 'daily') { ok++; const ask = f.title === VW ? `<label style="display:block;margin-top:10px">Meta 有兩張圖表都叫「瀏覽次數」，請選這是哪一張<select data-vw="${Fs.indexOf(f)}">${opt([[VW, '帳號總瀏覽'], [PV, '進入粉絲專頁的次數']], '', '請選擇')}</select></label><div id="vw-${Fs.indexOf(f)}"></div>` : ''; return { ...f, msg: `<b>每日數據「${e(f.title)}」</b><br>${md(f.from)} 至 ${md(f.to)}，合計 ${num(f.sum)}${/追蹤人數/.test(f.title) ? '（這是每天新增的人數，不是總數）' : ''}${ask}` }; }
+    if (f.kind === 'daily') { ok++; const ask = f.title === VW ? `<label style="display:block;margin-top:10px">Meta 有兩張圖表都叫「瀏覽次數」，請選這是哪一張<select data-vw="${Fs.indexOf(f)}">${opt([[VW, '帳號總瀏覽'], [PV, '進入粉絲專頁的次數']], '', '請選擇')}</select></label><div id="vw-${Fs.indexOf(f)}"></div>` : ''; return { ...f, msg: `<b>每日數據「${e(f.title)}」</b><br>${f.from.replaceAll('-', '/')} 至 ${f.to.replaceAll('-', '/')}，合計 ${num(f.sum)}${/追蹤人數/.test(f.title) ? '（這是每天新增的人數，不是總數）' : ''}${f.cut ? `<br>合約從 ${s0.slice(0, 7).replace('-', '/')} 開始，更早的 ${f.cut} 天已略過` : ''}${f.late ? `<br><b class="hot">這份從 ${f.from.replaceAll('-', '/')} 才開始，請改從 ${f.late.replaceAll('-', '/')} 下載到今天，數字才完整。</b>` : ''}${ask}` }; }
     if (f.mixed) return { ...f, kind: 'bad', msg: '<b class="hot">不能匯入</b>：檔案裡有兩個以上的粉專。' };
     if (page && page !== f.page) return { ...f, kind: 'bad', msg: `<b class="hot">不能匯入</b>：這是「${e(f.pageName)}」的檔案，和這個顧客之前上傳的粉專不同。` };
     const { out, left } = matchUp(Q_, f.posts), had = new Map(S.history.map(h => [h.fb, h])), use = f.posts.map(x => { const m = x.date.slice(0, 7), o = out[x.fb], pj = o?.project || had.get(x.fb)?.project || Q_.find(p => m >= p.start && m <= p.end)?.id; return pj && { ...x, project: pj, post: o?.id || '', how: o?.how || '' }; }).filter(Boolean), old = use.filter(x => had.has(x.fb)), less = old.filter(x => had.get(x.fb).views > x.views).length, D_ = f.posts.map(x => x.date).sort(), lf = left.filter(x => x.date >= D_[0] && x.date <= D_.at(-1)); ok++;
@@ -378,7 +384,7 @@ const A = {
   nums(b) {
     if (!hl.daily) return toast('之前的數據還在讀取，請過幾秒再試。'); const f = b.dataset.f, t = today().slice(0, 7), l = mon(t, -1), F = Object.entries(dayMap(f, FANS)).sort().at(-1);
     const two = (k, n, T, has) => [[k + '0', t, `${+t.slice(5)} 月到目前的${n}`], [k + '1', l, `${+l.slice(5)} 月${n}`]].map(([i, m, x]) => has(m) ? `<small>${x}已由上傳的檔案提供</small>` : I(i, x, dayMap(f, T)[m], { t: 'number' })).join('');
-    form(`填寫 ${PN[f]} 數字`, I('fans', `目前追蹤總數${F ? `（上次 ${md(F[0])}填寫）` : ''}`, F ? F[1] : '', { t: 'number', w: 1 }) + two('v', '瀏覽數', MV, m => msum(dayMap(f, VW), m) != null) + two('e', '互動數', MI, m => msum(dint(f), m) != null), { type: 'nums', id: 'x', f });
+    form(`填寫 ${PN[f]} 數字`, I('fans', `目前追蹤總數${F ? `（上次 ${md(F[0])}填寫）` : ''}`, F ? F[1] : '', { t: 'number', w: 1 }) + (f === 'fb' ? '<small class="w">瀏覽數和互動數由上傳的檔案提供，不用填。</small>' : two('v', '瀏覽數', MV, m => msum(dayMap(f, VW), m) != null) + two('e', '互動數', MI, m => msum(dint(f), m) != null)), { type: 'nums', id: 'x', f });
   },
   url: b => O.url(b.dataset.id),
   // 小編確認貼文已從 FB 刪除後，把平台上的也刪掉

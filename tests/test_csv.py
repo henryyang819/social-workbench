@@ -36,8 +36,14 @@ with sync_playwright() as p:
     g.reload(wait_until='domcontentloaded');W(4500);hosp();n=g.locator('.hc').count();x=U_.locator('[data-a=delgone]');x.click();x.click();W(500);assert U_.count()==0;print('deleted')
     role('boss');go('todo');go('client');g.locator('.box',has_text='暖陽').locator('[data-a=hist]').click();W(500)
     g.click('[data-a=nums][data-f=ig]');g.fill('#f-fans','2850');g.fill('#f-v0','12000');g.fill('#f-e0','400');g.fill('#f-e1','500');g.click('[data-a=save]');W(300);print(g.locator('.acc').nth(1).inner_text().replace('\n',' '));x=g.locator('.acc').nth(1).inner_text();assert '（達成率 42.86%）' in x and '400 本月互動數' in x and '500 上月互動數' in x and '達成率' not in x.split('上月瀏覽數')[1].split('本月互動數')[0],x
-    x=g.locator('.acc').first;assert x.locator('.ac5>div').count()==5 and '今年' not in x.inner_text() and '填寫，' not in x.inner_text() and '貼文互動加總' in x.inner_text(),x.inner_text()
-    d=datetime.date.today().replace(day=1);open(P+'eng.csv','wb').write(('sep=,\n"內容互動次數"\n"日期","Primary"\n"%sT00:00:00","77"\n'%d).encode('utf-16'));up('eng.csv');g.click('[data-a=csvgo]');W(400);assert '77 本月互動數' in x.inner_text()
+    x=g.locator('.acc').first;assert x.locator('.ac5>div').count()==5 and '今年' not in x.inner_text() and '填寫，' not in x.inner_text() and '貼文互動加總' not in x.inner_text() and '— 本月互動數' in x.inner_text() and '— 上月互動數' in x.inner_text(),x.inner_text()
+    g.click('[data-a=nums][data-f=fb]');assert g.locator('#f-fans').count()==1 and g.locator('#f-v0,#f-v1,#f-e0,#f-e1').count()==0;g.click('.dh [data-a=close]')
+    d=datetime.date.today().replace(day=1);open(P+'eng.csv','wb').write(('sep=,\n"內容互動次數"\n"日期","Primary"\n"%sT00:00:00","77"\n'%d).encode('utf-16'));q=up('eng.csv');assert ('下載到今天' in q)==(d.month>1),q;g.click('[data-a=csvgo]');W(400);assert '77 本月互動數' in x.inner_text()
+    # 合約開始之前的日子自動略過
+    s=min(re.match(r'\d{4}/\d\d',z).group() for z in g.locator('.hcon summary>b').all_inner_texts()).replace('/','-');a=datetime.date.fromisoformat(s+'-01');mkd=lambda n,L:open(P+n,'wb').write(('sep=,\n"內容互動次數"\n"日期","Primary"\n'+''.join('"%sT00:00:00","%d"\n'%z for z in L)).encode('utf-16'))
+    mkd('cut.csv',[(a-datetime.timedelta(2),1000),(a-datetime.timedelta(1),1000),(a,5),(d,78)]);q=up('cut.csv');assert '更早的 2 天已略過' in q and '合計 83' in q and '下載到今天' not in q,q
+    g.click('[data-a=csvgo]');W(400);assert '78 本月互動數' in x.inner_text();assert (a-datetime.timedelta(1)).strftime('%Y/%m') not in x.inner_text()
+    mkd('old.csv',[(a-datetime.timedelta(9),1)]);assert '不能匯入' in up('old.csv') and g.locator('[data-a=csvgo]').count()==0;g.click('.dh [data-a=close]')
     g.select_option('#hf','ig');W(150);print('ig only',g.locator('.hc').count());g.locator('.hc [data-a=post]').first.click();W(300);print('dialog',g.inner_text('#act h2'));g.click('.dh [data-a=close]')
     role('yating');go('client');g.locator('.box',has_text='暖陽').locator('[data-a=hist]').click();W(300);print('editor platforms',g.locator('.acc h3').all_inner_texts())
   finally: g.screenshot(path=P+'last.png');print('ERR',er)
