@@ -14,8 +14,8 @@ def t(c,n):
   global ok
   assert c,n
   ok+=1;print('✓',n)
-def rest(p,b=None):
-  q=urllib.request.Request('http://127.0.0.1:8080/v1/projects/demo-sp/databases/(default)/documents'+p,json.dumps(b).encode() if b is not None else None,{'Authorization':'Bearer owner','Content-Type':'application/json'});return json.load(urllib.request.urlopen(q))
+def rest(p,b=None,m=None):
+  q=urllib.request.Request('http://127.0.0.1:8080/v1/projects/demo-sp/databases/(default)/documents'+p,json.dumps(b).encode() if b is not None else None,{'Authorization':'Bearer owner','Content-Type':'application/json'},method=m);return json.load(urllib.request.urlopen(q))
 val=lambda d,k:next(iter(d['fields'][k].values())) if k in d['fields'] else None
 docs=lambda c:rest(f'/sp_{c}?pageSize=300').get('documents',[])
 with sync_playwright() as p:
@@ -93,6 +93,10 @@ with sync_playwright() as p:
     S1.select_option('進入粉專次數');S2.select_option('瀏覽次數');see(e,'#dlg','可能選反了');e.click('[data-a=csvgo]');e.wait_for_timeout(200);t(not docs('daily'),'兩張選反會擋下來');e.screenshot(path=T/'vw.png');S1.select_option('瀏覽次數');S2.select_option('進入粉專次數');t('可能' not in e.inner_text('#dlg'),'選對後提醒消失')
     e.click('[data-a=csvgo]');e.wait_for_selector('#dlg:not([open])',state='attached');D={val(x,'title'):sum(int(v['integerValue']) for v in x['fields']['d']['mapValue']['fields'].values()) for x in docs('daily')};t(D=={'瀏覽次數':5500,'進入粉專次數':385},'兩種瀏覽次數分開存')
     up('w.csv');e.locator('[data-vw]').select_option('瀏覽次數');see(e,'#dlg','幾乎一樣');t(True,'之後再傳錯也會提醒');e.click('.dh [data-a=close]');e.click('[data-a=nums]');save(e,fans='1234');e.wait_for_timeout(400);t('1,234' in e.inner_text('.accs') and '5,500' in e.inner_text('.accs'),'整體數字可以手動填');e.locator('.acc details summary').click();e.screenshot(path=T/'hist.png')
+    # 連結填錯：數字留空，小編改好連結就配對；已從 FB 刪除的可以刪掉
+    F=lambda i,x,u:[i,'777','測試粉專',x,y.strftime('%m/%d/%Y')+' 01:00',u,'相片','900','5','1','1','800','100'];k=[x['name'].split('/')[-1] for x in docs('posts') if val(x,'title')=='第一篇主題'][0]
+    rest(f'/sp_history/{h[0]["name"].split("/")[-1]}?updateMask.fieldPaths=post',{'fields':{'post':{'stringValue':''}}},'PATCH');rest(f'/sp_posts/{k}?updateMask.fieldPaths=url&updateMask.fieldPaths=date',{'fields':{'url':{'stringValue':'https://www.facebook.com/wrong'},'date':{'stringValue':val(h[0],'date')}}},'PATCH')
+    e.wait_for_selector('[data-a=delgone]');t(e.locator('.hc',has_text='找不到這篇').count()==1 and e.locator('[data-a=pair]').count()==0,'配不到的貼文留空並提醒');e.click('[data-a=url]');save(e,url='https://www.facebook.com/x/posts/1');see(e,'#toast','配對好了');t(val(docs('history')[0],'post')==k and e.locator('.hc',has_text='找不到這篇').count()==0,'小編改好連結，立刻配對到數字')
     # 備份
     go(o,'setup')
     with o.expect_download() as d:o.click('[data-a=backup][data-img]')
@@ -103,6 +107,7 @@ with sync_playwright() as p:
     go(o,'client');o.locator('.prj',has_text='測試粉專').locator('[data-a=proj]').click();save(o,owner=E('ed2'));o.wait_for_timeout(600);t(all(val(x,'owner')==E('ed2') for c in('posts','plans','planlog','history','daily','files') for x in docs(c)),'換小編：所有資料一起轉給新小編')
     go(e,'make');t('第一篇' not in e.inner_text('main'),'舊小編立刻看不到');e2=enter('ed2');go(e2,'make');e2.click('[data-a=vm][data-n="-1"]') if not e2.locator('tr[data-a=post]').count() else None;see(e2,'main','第一篇');t(True,'新小編看得到')
     go(o,'setup');o.locator('tr[data-a=mem]',has_text='小編甲').click();save(o,off='1');see(e,'#note','權限已變更');e.reload(wait_until='domcontentloaded');see(e,'main','不能使用');t(True,'停用後立刻失去權限')
+    go(e2,'client');e2.click('[data-a=hist]');rest(f'/sp_history/{h[0]["name"].split("/")[-1]}?updateMask.fieldPaths=post',{'fields':{'post':{'stringValue':''}}},'PATCH');e2.wait_for_selector('[data-a=delgone]');sure(e2,'[data-a=delgone]');see(e2,'#toast','已刪除平台');t(not docs('posts') and not docs('files') and len(docs('history'))==1,'小編刪除已從 FB 刪掉的貼文，連圖片一起清掉')
     c=rest(':listCollectionIds',{})['collectionIds'];t(all(x.startswith('sp_') for x in c),'所有集合都是 sp_ 開頭：'+' '.join(c))
   except BaseException:
     for i,c in enumerate(CT):

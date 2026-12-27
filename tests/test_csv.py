@@ -1,5 +1,5 @@
 # CSV 上傳、配對與歷史貼文頁。檔案是測試時產生的虛構內容；客戶的匯出檔不可放進儲存庫
-import csv,io,pathlib,tempfile
+import csv,datetime,io,pathlib,re,tempfile
 from playwright.sync_api import sync_playwright
 U=(pathlib.Path(__file__).resolve().parent.parent/'index.html').as_uri()+'?demo'
 P=tempfile.mkdtemp()+'/';print('截圖在',P)
@@ -25,7 +25,15 @@ with sync_playwright() as p:
     for t in('快來看看','完全改寫','毫無關係'):
       x=g.locator('.hc',has_text=t);print(t,x.count(),x.first.inner_text().replace('\n',' | ')[:230])
     g.screenshot(path=P+'j2.png')
-    x=g.locator('.hc',has_text='還沒有成效').first;print('unmatched',x.inner_text()[:40].replace('\n',' '));x.locator('[data-a=pair]').click();print('nearest',g.locator('#f-h option').nth(1).inner_text());g.select_option('#f-h',index=1);g.click('[data-a=save]');W(400);x=g.locator('.hc',has_text='毫無關係').first;print('after pair:',x.locator('button').all_inner_texts());print('re-upload:',[l for l in up('match.csv').split('\n') if '對應到' in l or '新增' in l]);g.click('.dh [data-a=close]')
+    # 配不到的留空：小編改 FB 連結，或刪除平台上的貼文（範例裡的晨光固定有一篇）
+    def hosp():go('todo');go('client');g.locator('.box',has_text='晨光').locator('[data-a=hist]').click();W(500)
+    hosp();assert g.locator('[data-a=pair]').count()==0;U_=g.locator('.hc',has_text='找不到這篇');assert U_.count()==1,U_.count();g.screenshot(path=P+'j3.png',full_page=True)
+    m,d=map(int,re.match(r'(\d+)/(\d+)',U_.locator('.r').inner_text()).groups());t=datetime.date.today();D=datetime.date(t.year-(m>t.month),m,d)
+    r=mk('2001','完全無關的一段字','%s 01:00'%(D+datetime.timedelta(1)).strftime('%m/%d/%Y'),'https://www.facebook.com/x/posts/pfbidDDD',888);r[1]='888';w=io.StringIO();csv.writer(w,lineterminator='\n').writerows([H,r]);open(P+'link.csv','w',encoding='utf-8-sig',newline='').write(w.getvalue());up('link.csv');g.click('[data-a=csvgo]');W(500);assert U_.count()==1
+    U_.locator('[data-a=url]').click();g.fill('#f-url','https://example.com/1');g.click('[data-a=save]');assert 'Facebook' in g.inner_text('#toast');g.fill('#f-url','https://www.facebook.com/x/posts/pfbidDDD?ref=1');g.screenshot(path=P+'j4.png');g.click('[data-a=save]');W(500);assert '配對好了' in g.inner_text('#toast') and U_.count()==0
+    x=g.locator('.hc',has_text='完全無關的一段字');assert x.count()==1 and '888 瀏覽數' in x.inner_text() and x.locator('[data-a=post]').count()==1;print('link fixed')
+    g.reload(wait_until='domcontentloaded');W(4500);hosp();n=g.locator('.hc').count();x=U_.locator('[data-a=delgone]');x.click();x.click();W(500);assert U_.count()==0;print('deleted')
+    role('boss');go('todo');go('client');g.locator('.box',has_text='暖陽').locator('[data-a=hist]').click();W(500)
     g.click('[data-a=nums][data-f=ig]');g.fill('#f-fans','2850');g.fill('#f-v0','12000');g.click('[data-a=save]');W(300);print(g.locator('.acc').nth(1).inner_text().replace('\n',' '))
     g.select_option('#hf','ig');W(150);print('ig only',g.locator('.hc').count());g.locator('.hc [data-a=post]').first.click();W(300);print('dialog',g.inner_text('#act h2'));g.click('.dh [data-a=close]')
     role('yating');go('client');g.locator('.box',has_text='暖陽').locator('[data-a=hist]').click();W(300);print('editor platforms',g.locator('.acc h3').all_inner_texts())

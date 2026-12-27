@@ -241,7 +241,8 @@ service cloud.firestore {
             && (!spCh().hasAny(['images', 'imgS', 'imgAt', 'imgSay']) || (was() == 'make' && resource.data.imgS == 'doing'))
             && (spSame('src') || was() in ['make', 'send'])
             && ((spSame('imgS') && spSame('imgAt')) || (spNew().imgS == 'check' && spNow('imgAt')))));
-      allow delete: if spAdmin() || (spMine(resource.data) && fresh());
+      // 小編可以刪還沒開始的，或已經從 FB 上刪掉的
+      allow delete: if spAdmin() || (spMine(resource.data) && (fresh() || (was() == 'done' && resource.data.platform == 'fb')));
 
       // 留言和紀錄只能新增；只有整篇貼文刪除時才一起刪
       match /comments/{cid} {
