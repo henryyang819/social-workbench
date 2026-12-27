@@ -164,7 +164,9 @@ service cloud.firestore {
         return resource.data.get('end0', '') != '' && spCh().hasOnly(['end', 'end0', 'stopWhy', 'stopAt', 'stopBy'])
           && spNew().end == resource.data.end0 && spNew().end0 == '' && spNew().stopWhy == '' && spNull('stopAt') && spNew().stopBy == '';
       }
-      allow create: if spAdmin() && span() && spNew().keys().hasOnly(['client', 'start', 'end', 'note']);
+      allow create: if spAdmin() && span() && spNew().keys().hasOnly(['client', 'start', 'end', 'note', 'madeAt']) && (spNull('madeAt') || spNow('madeAt'));
+      // 還沒開始的合約才能刪
+      allow delete: if spAdmin() && resource.data.start > spMonth();
       // 開始後起迄月份就不能改，只有提前終止和取消終止例外
       allow update: if spAdmin() && (spCh().hasOnly(['note'])
         || (resource.data.start > spMonth() && spCh().hasOnly(['start', 'end', 'note']) && span())
@@ -174,7 +176,10 @@ service cloud.firestore {
     match /sp_projects/{id} {
       function fits() { let c = spDoc('contracts', spNew().contract); return spNew().start == c.start && spNew().end == c.end && spNew().client == c.client; }
       allow read: if spSee(resource.data);
-      allow create: if spAdmin() && fits();
+      // 合約開始後不能再新增專案；補登已經開始的合約時，建立後 24 小時內可以
+      function adding() { let c = spDoc('contracts', spNew().contract); return c.start > spMonth() || (c.get('madeAt', null) != null && request.time < c.madeAt + duration.value(24, 'h')); }
+      allow create: if spAdmin() && fits() && adding();
+      allow delete: if spAdmin() && resource.data.start > spMonth();
       allow update: if (spAdmin() && spSame('contract') && spSame('client') && ((spSame('start') && spSame('end')) || fits()))
         // 小編只能在第一次上傳時記下是哪個粉專
         || (spMine(resource.data) && spCh().hasOnly(['page', 'pageName']) && resource.data.get('page', '') == '');
@@ -195,9 +200,11 @@ service cloud.firestore {
         && ((spSame('okAt') && spSame('okBy'))
           || (spNull('okAt') && spNew().okBy == '' && (spAdmin() || newer()))
           || (resource.data.get('okAt', null) == null && spNow('okAt') && spNew().okBy == email() && spNew().n > 0));
+      allow delete: if spAdmin() && spDoc('projects', resource.data.project).start > spMonth();
     }
-    // 確認紀錄只能新增；換小編時由最高管理者更新負責人
+    // 確認紀錄只能新增；換小編時由最高管理者更新負責人；刪除還沒開始的合約時才一起刪
     match /sp_planlog/{id} {
+      allow delete: if spAdmin() && spDoc('projects', resource.data.project).start > spMonth();
       allow read: if spEd(resource.data);
       allow create: if spOwned(spNew()) && spNew().by == email() && spNow('at')
         && spNew().keys().hasOnly(['project', 'month', 'owner', 'kind', 'n', 'text', 'confirmBy', 'by', 'at'])

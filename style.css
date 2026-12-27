@@ -55,3 +55,4 @@ summary{cursor:pointer;min-height:44px;padding-block:10px}.hsum{background:var(-
 .nw{display:inline-block;white-space:nowrap}
 .hmon select{width:auto;font-weight:700}.hmon button:disabled{opacity:.35}
 @media(max-width:600px){.hmon select{flex:1}}
+.box{position:relative}.gear{position:absolute;top:20px;right:8px;border:0;background:none;padding:10px;line-height:0;color:var(--mut)}.gear:hover{color:var(--ink)}.row.top{padding-right:44px}.sec{font-size:17px;margin-top:26px}.prog td.n{white-space:nowrap}

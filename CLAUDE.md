@@ -38,7 +38,8 @@ Firebase 是 Spark 免費方案，SDK 12.15.0 compat，從 gstatic 載入。網�
 - 未列名或 `off == '1'` 的人什麼都讀不到。負責人（規則裡的 email）第一次登入會自動建立自己的 admin 資料。
 - 非 admin 的查詢一定帶 `owner == 自己`（小編）或 `designer == 自己`（美工），見 `own()`；規則要能放行這種查詢，並擋掉其他範圍。
 - `sentAt、okAt、copyAt、briefAt、imgAt、pubAt、stopAt`、`planlog.at`、留言的 `at` 必須等於 `request.time`，人不能自己填日期（負責人特別要求）。確認紀錄只有 admin 能取消。
-- `planlog` 和留言只能新增、不能改。
+- `planlog` 和留言只能新增、不能改（刪除還沒開始的合約時，admin 可連同 planlog 一起刪）。
+- **合約開始後不能新增專案；還沒開始的合約才能刪除**（連同專案、plans、planlog、posts，見 `delcon`）。補登已經開始的合約時，靠 `madeAt`（伺服器時間）在建立後 24 小時內仍可加專案，見 `canAdd()` 和規則的 `adding()`。
 - 合約的月份達到開始月後，`start`／`end` 不能改，只有「提前終止」（`end` 變小且同時寫入 `end0、stopWhy、stopAt、stopBy`）和取消終止例外。
 - 小編不能改貼文的 `owner`、`project`；美工只能改 `images、imgS、imgAt、imgSay、last、src`（`src` 是參考或原始檔連結，負責人同意）。
 - 小編首次上傳貼文 CSV 時會寫專案的 `page、pageName`（防止傳錯粉專），只開放這兩個欄位。
@@ -59,7 +60,7 @@ Firebase 是 Spark 免費方案，SDK 12.15.0 compat，從 gstatic 載入。網�
 | `members/{email 小寫}` | name、role、off |
 | `settings/app` | brief、copy、img、send、reply（發文前幾天）、topic（每月幾日）、hols：{年: [平日放假日]}、brand |
 | `clients/{id}` | name、contact、note |
-| `contracts/{id}` | client、start、end（YYYY-MM）、note、提前終止：end0、stopWhy、stopAt、stopBy |
+| `contracts/{id}` | client、start、end（YYYY-MM）、madeAt、note（舊欄位，只顯示；備註改寫在顧客）、提前終止：end0、stopWhy、stopAt、stopBy |
 | `projects/{id}` | contract、client、cname、name、platform（fb/ig）、start、end、owner、designer、perMonth、tViews、tEng、tFans、tOut、tGroups、needTopic、page、pageName。FB 和 IG 是不同專案 |
 | `plans/{專案}_{YYYY-MM}` | n（第幾版）、sentAt、fbAt、confirmBy、okAt、okBy、editAt |
 | `planlog/{id}` | 每月主題的確認紀錄：kind（sent/fb/ok/undo）、n、text、confirmBy、by、at |
@@ -91,6 +92,7 @@ Firebase 是 Spark 免費方案，SDK 12.15.0 compat，從 gstatic 載入。網�
 - **單篇貼文的數字只能由 CSV 更新**，不提供手動填。帳號整體數字（FB、IG）先開放「填寫數字」（負責人的決定，之後可能再收回）。FB 的總瀏覽、互動已找到 CSV；追蹤總數沒有 CSV，仍要手動填；IG 還沒有檔案。
 - 帳號現況固定五格：追蹤人數（只寫目標）、本月瀏覽、上月瀏覽、本月互動、上月互動；達成率只算本月。互動數的來源見 `mint()`：標題含「互動」的每日檔。**沒有檔案就留空，不用貼文加總代替**（負責人的決定）。FB 的總瀏覽、互動只認上傳的檔案，「填寫數字」只剩追蹤人數；IG 還沒有檔案，先手動填。
 - **顧客的「歷史貼文與成效」一次只看一份合約的一個月**（負責人的決定）：預設是進行中的合約、本月（`hnow()`、`hdef()`）；只能切換合約涵蓋且不超過本月的月份（`hms()`）；以前的合約列在最下面，點進去才讀那幾個月的貼文，從最後一個月開始看。帳號現況、貼文和「填寫數字」都跟著選的月份；整份合約的合計在「每月明細」。
+- **專案進度頁**（只有 admin）：本月已發、下月主題、追蹤人數、本月瀏覽、本月互動，都是「目前/目標」，沒目標顯示 N/A，沒數字顯示「—」。第一次打開才用 `openPd()` 讀今年和去年的 `daily`（`S.pd`）。
 - 每次上傳都是整年度（1/1 至今）的檔案。`cutDaily()` 略過不在合約期間的日子；`gapDaily()`、`gapPosts()` 在上傳前提醒正在看的合約還缺哪幾個月（進行中的合約也檢查上個月，因為 1 月時要含去年 12 月）。只提醒、不擋。貼文檔由合約期間決定，期間外略過。
 - 已用真實的「內容互動次數」「瀏覽次數」「Facebook 追蹤人數」匯出檔驗證，加總一致。
 - IG 的檔案格式待負責人提供。據公開專案 instapipe 的程式，IG 貼文檔有永久連結、瀏覽、觸及、讚、留言、分享、儲存、追蹤；每日檔和 FB 一樣是 UTF-16。沒看到「3 秒觀看」欄位。未用真實檔案驗證。
