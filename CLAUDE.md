@@ -58,7 +58,7 @@ Firebase 是 Spark 免費方案，SDK 12.15.0 compat，從 gstatic 載入。網�
 | 集合 | 內容 |
 |---|---|
 | `members/{email 小寫}` | name、role、off |
-| `settings/app` | brief、copy、img、send、reply（發文前幾天）、topic（每月幾日）、hols：{年: [平日放假日]}、brand |
+| `settings/app` | briefW、copyW、imgW、sendW、replyW（發文前幾個上班日）、topic（每月幾日）、hols：{年: [平日放假日]}、brand |
 | `clients/{id}` | name、contact、note |
 | `contracts/{id}` | client、start、end（YYYY-MM）、madeAt、note（舊欄位，只顯示；備註改寫在顧客）、提前終止：end0、stopWhy、stopAt、stopBy |
 | `projects/{id}` | contract、client、cname、name、platform（fb/ig）、start、end、owner、designer、perMonth、tViews、tEng、tFans、tOut、tGroups、needTopic、page、pageName。FB 和 IG 是不同專案 |
@@ -71,7 +71,7 @@ Firebase 是 Spark 免費方案，SDK 12.15.0 compat，從 gstatic 載入。網�
 | `daily/{專案}_{年}_{雜湊}` | 帳號整體每日數據，title 是圖表名稱，d 是 {日期: 數字} |
 
 ## 流程規則（都是負責人確認過的）
-- **週次**：週日到週六，跨月的週歸到起始日的月份。`cur()` 是週次的月份，只給主題規劃、貼文製作、待辦用；合約、進度頁、成效用日曆月份 `nowm()`。
+- **週次**：週日到週六。跨月的那一週**兩個月都會列出**，貼文歸到**發文日所在的月份**（負責人的決定：1/1 的貼文在 1 月規劃）。例如 12/27–1/2 是 12 月最後一列，也是 1 月第一列；各列只能填 `wr_()` 範圍內的日期。貼文的 `month` 看 `date`，還沒填日期就看是在哪個月新增的；`got()` 會把舊規則存的 month 照日期更正。
 - **逾期**：待辦列用 `why()` 說明期限怎麼算的；貼文製作最上面列出其他月份的逾期，避免待辦有、列表卻找不到。
 - **每月主題**：填寫 → 產生第 N 版 PDF 傳 LINE → 顧客有意見就改完再產生下一版（各有確認期限）→ 小編按「顧客已確認」。專案可設定不需確認。
 - **貼文整體**：製作中 make → 待傳顧客 send → 等顧客回覆 client → 待發文 ready → 已發文 done。
@@ -79,7 +79,7 @@ Firebase 是 Spark 免費方案，SDK 12.15.0 compat，從 gstatic 載入。網�
 - **修改中只指顧客有意見**（`fix` 為 true）；小編自己退回美工仍是製作中。顧客可同時要求改文案和圖片，兩人同時改。
 - 顧客確認後又改，必須重新確認。成品一律要顧客確認。
 - 沒填貼文網址不能按「已發文」。週五發文只提醒、不擋。
-- 期限遇到週末或平日放假日，提前到前一個上班日（`early()`）。2027 用官方日期，其他年份由 `guess()` 推算並請 admin 核對；農曆表 `LUN` 到 2035 年。
+- **製作期限只算上班日**（`before()`，週末和平日放假日不算），設定存在 `briefW、copyW、imgW、sendW、replyW`，預設 8、5、4、3、1。以前的 `brief、copy…` 是日曆天，已不使用。每月主題的期限（`topicBy()`）遇到週末或放假日仍是提前（`early()`）。2027 用官方日期，其他年份由 `guess()` 推算並請 admin 核對；農曆表 `LUN` 到 2035 年。
 - 顧客不使用這個系統，都由小編用 LINE 溝通後記錄。
 
 ## 成效 CSV
@@ -106,7 +106,7 @@ Firebase 是 Spark 免費方案，SDK 12.15.0 compat，從 gstatic 載入。網�
 - LINE、FB、IG 內建瀏覽器不能用 Google 登入，由 `loginPage()` 引導。
 
 ## 測試
-`python3 tests/test_flow.py`、`python3 tests/test_csv.py`、`python3 tests/test_demo.py`：只測試用模式。
+`python3 tests/test_flow.py`、`python3 tests/test_csv.py`、`python3 tests/test_demo.py`、`python3 tests/test_month.py`（跨月的週、上班日期限）：只測試用模式。
 `tests/firebase.sh`：在 Firebase 官方模擬器上跑 `test_rules.cjs`（權限，允許和拒絕都測）和 `test_fire.py`（多人同時操作的完整流程）。第一次會下載工具到 `~/.cache/sp-emulator`，需要 Java 21。
 最後都應印出 `ERR []`。真正的 Google 登入測不到。
 

@@ -102,7 +102,7 @@ with sync_playwright() as p:
     with o.expect_download() as d:o.click('[data-a=backup][data-img]')
     j=json.load(open(d.value.path()));t(len(j['posts'])==2 and len(j['files'])==1 and len(j['members'])==4 and any(len(x)>5 for x in j['comments'].values()) and j['daily'] and next(iter(j['posts'].values()))['at']>1e12,'備份檔完整，含留言和圖片');o.screenshot(path=T/'setup.png',full_page=True);t('備份' not in e.inner_text('main'),'小編沒有備份')
     # 刪除、換小編、停用
-    go(e,'plan');e.click('[data-a=vm][data-n="-1"]') if e.locator('[data-k=title]').first.input_value()=='' else None
+    go(e,'plan');e.click('[data-a=vm][data-n="-1"]') if '第二篇主題' not in [x.input_value() for x in e.locator('[data-k=title]').all()] else None
     x=e.locator('[data-row]').filter(has=e.locator('textarea',has_text='第二篇'));x.locator('[data-a=delpost]').click();x.locator('[data-a=delpost]').click();e.wait_for_timeout(700);t(len(docs('posts'))==1,'小編刪除還沒開始的貼文')
     go(o,'client');o.locator('.prj',has_text='測試粉專').locator('[data-a=proj]').click();save(o,owner=E('ed2'));o.wait_for_timeout(600);t(all(val(x,'owner')==E('ed2') for c in('posts','plans','planlog','history','daily','files') for x in docs(c)),'換小編：所有資料一起轉給新小編')
     go(e,'make');t('第一篇' not in e.inner_text('main'),'舊小編立刻看不到');e2=enter('ed2');go(e2,'make');e2.click('[data-a=vm][data-n="-1"]') if not e2.locator('tr[data-a=post]').count() else None;see(e2,'main','第一篇');t(True,'新小編看得到')
