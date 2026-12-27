@@ -25,12 +25,13 @@ with sync_playwright() as p:
     for t in('快來看看','完全改寫','毫無關係'):
       x=g.locator('.hc',has_text=t);print(t,x.count(),x.first.inner_text().replace('\n',' | ')[:230])
     g.screenshot(path=P+'j2.png')
+    x=g.locator('.hc',has_text='快來看看');assert x.count()==1 and x.locator('[data-a=post]').count()==0 and '不是從平台發布' in x.inner_text(),'內文相似不可以配對'
     # 配不到的留空：小編改 FB 連結，或刪除平台上的貼文（範例裡的晨光固定有一篇）
     def hosp():go('todo');go('client');g.locator('.box',has_text='晨光').locator('[data-a=hist]').click();W(500)
     hosp();assert g.locator('[data-a=pair]').count()==0;U_=g.locator('.hc',has_text='找不到這篇');assert U_.count()==1,U_.count();g.screenshot(path=P+'j3.png',full_page=True)
     m,d=map(int,re.match(r'(\d+)/(\d+)',U_.locator('.r').inner_text()).groups());t=datetime.date.today();D=datetime.date(t.year-(m>t.month),m,d)
     r=mk('2001','完全無關的一段字','%s 01:00'%(D+datetime.timedelta(1)).strftime('%m/%d/%Y'),'https://www.facebook.com/x/posts/pfbidDDD',888);r[1]='888';w=io.StringIO();csv.writer(w,lineterminator='\n').writerows([H,r]);open(P+'link.csv','w',encoding='utf-8-sig',newline='').write(w.getvalue());up('link.csv');g.click('[data-a=csvgo]');W(500);assert U_.count()==1
-    U_.locator('[data-a=url]').click();g.fill('#f-url','https://example.com/1');g.click('[data-a=save]');assert 'Facebook' in g.inner_text('#toast');g.fill('#f-url','https://www.facebook.com/x/posts/pfbidDDD?ref=1');g.screenshot(path=P+'j4.png');g.click('[data-a=save]');W(500);assert '配對好了' in g.inner_text('#toast') and U_.count()==0
+    U_.locator('[data-a=url]').click();g.fill('#f-url','https://example.com/1');g.click('[data-a=save]');assert 'Facebook' in g.inner_text('#toast');g.fill('#f-url','https://www.facebook.com/share/p/1AbC/');g.click('[data-a=save]');assert '短網址' in g.inner_text('#toast');g.fill('#f-url','https://m.facebook.com/permalink.php?story_fbid=pfbidDDD&id=777');g.screenshot(path=P+'j4.png');g.click('[data-a=save]');W(500);assert '配對好了' in g.inner_text('#toast') and U_.count()==0
     x=g.locator('.hc',has_text='完全無關的一段字');assert x.count()==1 and '888 瀏覽數' in x.inner_text() and x.locator('[data-a=post]').count()==1;print('link fixed')
     g.reload(wait_until='domcontentloaded');W(4500);hosp();n=g.locator('.hc').count();x=U_.locator('[data-a=delgone]');x.click();x.click();W(500);assert U_.count()==0;print('deleted')
     role('boss');go('todo');go('client');g.locator('.box',has_text='暖陽').locator('[data-a=hist]').click();W(500)
