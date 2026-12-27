@@ -1,102 +1,94 @@
-# 社群經營工作台：開發說明
+# 社群專案平台：開發說明與交接
 
-社群代操團隊的內部工具，管理 Facebook、Instagram、Threads 貼文從文案到發布的接力，
-另有行事曆、顧客、廣告追蹤和每月成果報告。規模約 20 個帳號，每個客戶每週 1–3 篇。
-使用者與介面都是台灣繁體中文。回覆負責人時請用繁體中文、白話、給可直接照做的步驟；他常用手機操作。
+社群代操公司的內部工具。負責人和夥伴討論後，決定用這一版**取代**原本的「社群經營工作台」。
+舊版完整保留在 `old-workbench` 分支。介面與回覆都用台灣繁體中文；回覆負責人請用白話、可直接照做的步驟，他常用手機。
 
 正式網址：https://henryyang819.github.io/social-workbench/
 
+## 目前進度（接手先看）
+`new-platform` 分支是**已由負責人試用、確認過流程的版本**，但只在試用模式（`?demo`，資料在記憶體）測過。還沒完成：
+
+1. **寫新的 `firestore.rules`**（見「權限」）。舊規則不適用：角色、集合都不同。
+2. 用真正的 Firebase 走過一次登入和讀寫。`store.js` 的 Firestore 部分還沒對真的資料庫跑過。
+3. 從舊版帶回安全機制：未儲存草稿、兩人同時改同一欄的提醒、備份（舊版的 `keep()`、`clash()` 可參考）。
+4. 負責人確認後才合併到 `main`。**`main` 一更新，正式網站約兩分鐘後就換掉**，沒有他明確說「上線」不要合併。
+
+上線步驟要一起說明：負責人到 Firebase 主控台「規則」貼上新規則、換回自己的 email、發布，再合併。
+
 ## 絕對不要做
-- 這是**公開**儲存庫。不可放入顧客資料、員工 email、密碼、服務帳戶金鑰。
-- `firestore.rules` 裡的負責人 email 維持 `owner@example.com`，真正的值只存在 Firebase 主控台。
-- 不要要求或儲存粉專密碼。粉專權限走 Meta 商業管理平台。
-- `config.js` 的 Firebase 網頁設定可以公開，保護資料的是規則，不是藏住它。
+- 這是**公開**儲存庫。不可放入顧客資料、客戶的匯出檔、員工 email、密碼、服務帳戶金鑰。
+- 規則裡的負責人 email 維持 `owner@example.com`，真正的值只在 Firebase 主控台。
+- 不要刪除或改寫舊版的 Firestore 資料。新版集合一律加 `sp_` 前綴（`store.js` 的 `X()`），兩邊分開。
+- 不做一鍵發文、不做月報（都是負責人決定先不做）。
 
-## 架構
-- 純靜態，沒有建置步驟。推到 `main` 就由 GitHub Pages 上線，約一兩分鐘生效。
-- `index.html`：全部的樣式、畫面和程式。`config.js`：Firebase 設定。`firestore.rules`：規則範本。
-- Firebase（Spark 免費方案）：Google 登入 + Firestore。SDK 用 12.15.0 的 compat 版，從 gstatic 載入。
-- **改了 `firestore.rules` 不會自動生效**，要請負責人到主控台「規則」貼上並發布，並提醒他換回自己的 email。
+## 檔案
+純靜態，沒有建置步驟。`index.html` 外殼、`style.css`、`app.js` 畫面與流程、`store.js` 資料層（正式＝Firestore，試用＝記憶體，介面相同）、`demo.js` 虛構資料、`pdf.js` 給顧客的 PDF、`csv.js` 解析 Meta 匯出檔、`config.js` Firebase 設定（可公開）。
+Firebase 是 Spark 免費方案，SDK 12.15.0 compat，從 gstatic 載入。網址加 `?demo` 可進試用模式並切換身分。
 
-## 資料（Firestore）
+## 角色與權限
+| | 最高管理者 admin | 小編 editor | 美工 design |
+|---|---|---|---|
+| 待辦、貼文製作 | 全部 | 自己負責的專案 | 指派給自己的貼文 |
+| 主題規劃 | 全部 | 自己負責的專案 | 看不到 |
+| 顧客、合約、專案 | 可改 | 只能看自己的 | 看不到 |
+| 上傳成效 | 可 | 自己的專案（合約結束後也可） | 不可 |
+| 設定、成員 | 可改 | 看不到 | 看不到 |
+
+規則至少要做到：
+- 未列名或 `off == '1'` 的人什麼都讀不到。負責人（規則裡的 email）第一次登入會自動建立自己的 admin 資料。
+- 非 admin 的查詢一定帶 `owner == 自己`（小編）或 `designer == 自己`（美工），見 `own()`；規則要能放行這種查詢，並擋掉其他範圍。
+- `sentAt、okAt、copyAt、briefAt、imgAt、pubAt、stopAt`、`planlog.at`、留言的 `at` 必須等於 `request.time`，人不能自己填日期（負責人特別要求）。確認紀錄只有 admin 能取消。
+- `planlog` 和留言只能新增、不能改。
+- 合約的月份達到開始月後，`start`／`end` 不能改，只有「提前終止」（`end` 變小且同時寫入 `end0、stopWhy、stopAt、stopBy`）和取消終止例外。
+- 小編不能改貼文的 `owner`、`project`；美工只能改 `images、imgS、imgAt、imgSay、last`。
+- 小編首次上傳貼文 CSV 時會寫專案的 `page、pageName`（防止傳錯粉專），只開放這兩個欄位。
+- 免費方案每天 5 萬次讀取，貼文只讀需要的月份（`months`、`want()`）。查詢只用等於和 `in`，不必另建索引。
+
+## 資料（Firestore，實際名稱前面都有 `sp_`）
 | 集合 | 內容 |
 |---|---|
-| `members/{email 小寫}` | name、role（lead 主管／editor 小編／design 美工／ads 廣告投手）、off（'1' 停用） |
-| `clients/{id}` | name、contact、note、fbpage（匯出檔的粉專編號，防止傳錯檔）、see、sync（還沒整理完的合約變更）、contracts：{合約編號: start、end、until（結束時刻毫秒，給規則用）、platforms（fb/ig/th，委託的平台）、owner_fb／owner_ig／owner_th（各平台小編）、skip_fb／skip_ig／skip_th（'1' 該小編免審）、designer、ahead（發布前幾天要給客戶看）、quota、budget、gv_fb／gv_ig／gv_th（每月瀏覽數目標）、gf_fb／gf_ig／gf_th（合約結束前的目標追蹤人數）}。舊顧客沒有 contracts，條件和 off 直接放在顧客上 |
-| `posts/{id}` | title、client、contract（合約編號，空白是不在合約期間）、see、cn（顧客名稱，給看不到顧客資料的美工用）、date、time、due、platforms（陣列，只放一個平台）、status、art（'' 未請美工／ask 製圖中／done 圖好了）、owner、designer、copy、brief、fix（改圖方向）、fixc（改文案方向）、fixn（改圖次數）、fixto（舊資料用）、src、images[]、last、views、reach（舊資料）、eng、url、mid（FB 貼文編號）、perf（views、org、paid、viewers、eng、react、cmt、share、v3、v60、asof） |
-| `posts/{id}/comments` | by、text、at、sys（階段變更紀錄） |
-| `files/{id}` | data（JPEG data URL）、post |
-| `metrics/{client}_{YYYY-MM}_{平台}` | fans（追蹤總人數，上傳匯出檔時一起填）、views、gain（新增追蹤）、visits（進入粉專頁面的次數）、viewsto／gainto／visitsto（各自資料到哪天）、asof、eng、clicks、reach（舊資料，不再顯示） |
-| `ads/{id}` | 走期、預算、花費、成效；以開始日計入月份 |
-| `reports/{client}_{YYYY-MM}` | summary、next、sent |
-| `settings/app` | brand（月報上的公司名稱） |
+| `members/{email 小寫}` | name、role、off |
+| `settings/app` | brief、copy、img、send、reply（發文前幾天）、topic（每月幾日）、hols：{年: [平日放假日]}、brand |
+| `clients/{id}` | name、contact、note |
+| `contracts/{id}` | client、start、end（YYYY-MM）、note、提前終止：end0、stopWhy、stopAt、stopBy |
+| `projects/{id}` | contract、client、cname、name、platform（fb/ig）、start、end、owner、designer、perMonth、tViews、tEng、tFans、tOut、tGroups、needTopic、page、pageName。FB 和 IG 是不同專案 |
+| `plans/{專案}_{YYYY-MM}` | n（第幾版）、sentAt、fbAt、confirmBy、okAt、okBy、editAt |
+| `planlog/{id}` | 每月主題的確認紀錄：kind（sent/fb/ok/undo）、n、text、confirmBy、by、at |
+| `posts/{id}` | project、owner、designer、cname、platform、month、week、date、title、desc、material、copy、brief、src、images[]、status、copyS、imgS、copyAt、briefAt、imgAt、sentAt、replyBy、okAt、okBy、pubAt、url、revN、rev、fix、ask、imgSay、last |
+| `posts/{id}/comments` | kind（c 留言／rev 修改意見／log 階段紀錄）、by、text、at。只有一層 |
+| `files/{id}` | data（JPEG data URL，70 萬字元以內）、post、owner、designer |
+| `history/{專案}_{FB 貼文編號}` | 貼文 CSV 的每篇成效，post 是對應的平台貼文，how 是對應方式 |
+| `daily/{專案}_{年}_{雜湊}` | 帳號整體每日數據，title 是圖表名稱，d 是 {日期: 數字} |
 
-貼文階段：plan 已排主題 → copy 文案中 → design 待製圖 → making 製圖中 → check 小編看圖 → review 內部審稿 → client 客戶確認 → ready 待發布 → done 已發布。
-`ST` 陣列定義每一階段輪到誰，「待辦」頁就是依它算出來的。
+## 流程規則（都是負責人確認過的）
+- **週次**：週日到週六，跨月的週歸到起始日的月份。
+- **每月主題**：填寫 → 產生第 N 版 PDF 傳 LINE → 顧客有意見就改完再產生下一版（各有確認期限）→ 小編按「顧客已確認」。專案可設定不需確認。
+- **貼文整體**：製作中 make → 待傳顧客 send → 等顧客回覆 client → 待發文 ready → 已發文 done。
+- **製作中有兩條線同時進行**：文案 copyS（todo/done）；圖片 imgS（none 待描述 → doing 製圖 → check 小編看圖 → done，或 skip）。圖片描述可先給美工，不必等文案。兩條都完成由 `settle()` 進到 send。
+- **修改中只指顧客有意見**（`fix` 為 true）；小編自己退回美工仍是製作中。顧客可同時要求改文案和圖片，兩人同時改。
+- 顧客確認後又改，必須重新確認。成品一律要顧客確認。
+- 沒填貼文網址不能按「已發文」。週五發文只提醒、不擋。
+- 期限遇到週末或平日放假日，提前到前一個上班日（`early()`）。2027 用官方日期，其他年份由 `guess()` 推算並請 admin 核對；農曆表 `LUN` 到 2035 年。
+- 顧客不使用這個系統，都由小編用 LINE 溝通後記錄。
 
-接力規則：
-- 一篇貼文只屬於一個平台；同一客戶的每個平台只有一位小編。舊顧客只有 `owner`、舊貼文可能有多個平台和 `copyth`，用 `own()` 和 `pfs()` 相容。
-- 文案和製圖可以同時進行：`status` 留在 copy，`art` 為 ask 時美工也有待辦。
-- 小編可用 `O.plan` 一次排多篇日期和主題（status 為 plan），主管在行事曆的整月排程先看。期限超過七天的主題由 `idle()` 排除，不算手上的件數。
-- 檢核點：發布日減 `ahead` 就是最晚給客戶看的日子（`cby()`）。送客戶前以它為期限，製圖時若交圖日更早就用交圖日，見 `goal()`。
-- 主管審稿和客戶確認時可只改文案、只改圖或兩者都改：有文案要改就回 copy，只有圖就回 making，都改則 copy 且 `art` 為 ask。
-- 退回一律經過 `reject()`，必須寫修改方向，會顯示在階段框最上面並留在紀錄。
-- 送客戶前要主管審稿；`skips()` 判斷免審（客戶＋平台＋小編），換小編就失效。畫面的 `gated()` 和規則的 `skips` 要一起改。
-- 給客戶的 PDF 由 `makePdf()` 在瀏覽器產生（畫布轉圖片，文字不能複製），只在客戶確認階段出現，不依賴外部服務。
-
-合約：
-- 顧客可有多份合約，期間不能重疊，中間可以間斷。貼文依發布日歸到合約，由 `stamp()` 寫入。過往貼文不補登。
-- `flat()` 把目前的合約條件攤平到顧客上，所以多數程式直接用 `c.platforms`、`own(c,k)`；跟某一天有關的用 `at(c,日期)`，月報用 `inMonth(c,月份)`。全部合約都結束時 `off` 自動為 '1'。
-- 合約結束後，合約和貼文（含留言、圖片）**所有人都只能看，包括主管**；客戶臨時要改就直接到平台上改，系統紀錄不動。唯一能更新的是成效，而且只能透過上傳匯出檔（規則的 `resultsOnly()`），因為月底貼文的完整數字要到期後才有。畫面用 `over()`、`locked()`、`inOver()`，規則用 `open()`、`contractsKept()`。例外只有 `sync()` 更新 see／cn／contract，以及範例資料。月報不受影響，因為最後一個月要到期後才做。
-- 規則一次只允許改一份合約，且要在 `sync.con` 寫明是哪一份。補登已結束的合約可以新增，存檔後就鎖住，所以存檔前會再確認一次。
-
-查看範圍（主管看全部；小編看自己負責的平台；美工看被指派的貼文；廣告投手看顧客和廣告）：
-- posts、clients、metrics、reports、ads 都有 `see`（email 陣列），規則和查詢都靠它。非主管的查詢一定要帶 `where('see','array-contains',me)`，否則整個查詢會被規則拒絕。新增或修改這些資料時要寫 `see`（`seeP()`、`seeM()`、`seeC()`）。
-- 一份貼文的 see 是那份合約和之後各份合約裡同平台的小編、美工，未發布時再加上目前負責的人。所以新小編看得到同平台以前的貼文，新合約換人後舊小編仍看得到舊合約。同一份合約中途換人，舊小編就看不到。
-- 合約變更後由主管的瀏覽器執行 `sync()` 重算；中斷時 `sync` 欄位會留著，下次主管登入由 `sweep()` 接續。沒有 `see` 的舊資料也由 `sweep()` 補。
-- 小編和美工會讀自己看得到的全部貼文（加日期條件需要另建索引）。貼文累積到讀取量有壓力時再處理。
-
-顧客卡片右上角的齒輪（`gear()`）是編輯入口：基本資料加上所有合約的清單（`conrows()`），新增、編輯合約都從這裡進去，關掉合約視窗會回到顧客視窗。
-顧客頁的「帳號現況」（`acct()`）顯示各平台追蹤人數、本月與上月瀏覽數，資料來自 `metrics`。Facebook 由 `acctRead()` 上傳「成果」頁的圖表 CSV：UTF-16 或 UTF-8、第一列 `sep=,`、第二列圖表名稱、之後每天一筆，按月加總。檔案沒有粉專名稱，所以和已存的月份、其他顧客比對來防呆；沒有追蹤總數，上傳時一起填；進入粉專頁面的次數（`visits`）是另一張也叫「瀏覽次數」的圖表，所以有自己的選檔按鈕，並和總瀏覽數比對防呆（還沒看過實際檔案）；不是從 1 日開始的月份不更新；舊檔不蓋新資料。**平台數字只能靠上傳匯出檔更新，不提供手動填寫**（負責人的決定，月報視窗也只填摘要），所以 IG、Threads 要等匯出檔支援。和目標的差距由 `gap()` 顯示。月報的互動沒有平台數字時，用當月貼文的互動加總。
-
-更新成效（顧客頁的 `cpage()`）：
-- 上傳 Meta Business Suite 的 Facebook 貼文 CSV（中文欄位、總期間）。`readPerf()` 解析，`pair()` 配對：先看貼文編號，再看網址，最後看文案相似度和日期；不確定的由使用者選，不在系統裡的略過。確認後才寫入。
-- 數字是累計值，重傳是覆蓋不是相加。匯出檔的時間看起來是美國太平洋時間，由 `twDate()` 換成台灣日期（這是從實際檔案的發文時段推定）。
-- 同時把觀看次數寫進 `views`、互動寫進 `eng`，供月報的「互動最高的貼文」使用。
-- 顧客頁用 `allOf()` 只讀那一位顧客的全部貼文。只有主管和該顧客的 FB 小編看得到按鈕。
-- 已結束合約的貼文也能更新成效。匯出檔裡有的貼文一定已經發布，所以對到的「待發布」會一起改成「已發布」。
-- **畫面只用瀏覽數（次數），不用瀏覽者（人數）**：次數可以跨天、跨貼文相加，人數不行。`perf.viewers` 有存但不顯示。廣告仍用「觸及」，那是廣告後台的名稱。
-- IG、Threads 尚未支援，等負責人提供匯出檔。**客戶的匯出檔不可放進儲存庫。**
-
-## 為什麼這樣做
-- **圖片存在 Firestore**：Cloud Storage 需要綁信用卡的 Blaze 方案。所以上傳時縮到長邊 1600、70 萬字元以內（單一文件上限 1 MiB），並在貼文裡存小縮圖，清單不必讀大圖。影片和原始檔用雲端硬碟連結（`src`）。
-- **只讀未完成的貼文和近幾個月**：免費方案每天 5 萬次讀取。翻到更早的月份時由 `need()` 擴大範圍。不要改成一次讀全部。
-- **圖片陣列用 arrayUnion / arrayRemove**，避免兩人同時上傳互相覆蓋。
-- **LINE、FB、IG 內建瀏覽器不能用 Google 登入**，`loginPage()` 會引導改用外部瀏覽器。
-- 負責人第一次登入會自動建立自己的主管資料；其他人要先由主管加入名單。
+## 成效 CSV
+- 貼文檔是 UTF-8；每日檔是 UTF-16、第一列 `sep=,`、第二列圖表名稱。
+- 貼文檔的時間是**美國太平洋時間**，`pacific()` 換成台灣時間（用節日貼文驗證過）。
+- 「Facebook 追蹤人數」是每天新增數，不是總數。
+- 瀏覽數＝觀看次數（自主＋加強推廣）；觀看數＝影片觀看 3 秒以上，只給影片。
+- 比對順序見 `matchUp()`：以前對過的、網址、內文相似度（7 天內）、同一天只有一篇、手動。
+- **已知風險**：舊版發現「進入粉專頁面的次數」匯出檔的圖表名稱也叫「瀏覽次數」，而新版只用圖表名稱區分，傳到這張圖會蓋掉總瀏覽數。上線前要加防呆。
+- IG 的檔案格式待負責人提供。
 
 ## 寫程式的規則
-- 所有資料庫來的文字放進 HTML 前要經過 `e()`；圖片來源要符合 `JPG` 格式。
-- 寫入一律經過 `wr()`，它負責排隊和錯誤訊息。
-- 中文輸入法選字時不可重畫畫面（`comp` 旗標）。
-- 編輯視窗：沒存的內容由 `keep()` 存在本機草稿（localStorage，30 天），`thaw()` 帶回；`clash()` 在儲存前檢查同事是否改了同一欄，撞到就請使用者選，不可直接覆蓋；`follow()` 讓沒動過的欄位跟著資料庫更新。新增可編輯的欄位要能走這套流程。
-- 顏色：底色只用黑白灰，彩色保留給貼文階段（`.s-copy` 到 `.s-done` 設定 `--s`）。逾期用 `--hot`。
-- 380px 寬的手機不能左右捲動；淺色、深色都要能讀。
-- 新增集合時，`COL`、`firestore.rules` 和這份說明要一起改。
+- 資料庫或檔案來的文字放進 HTML 前要經過 `e()`；網址用 `web()` 檢查。寫入一律經過 `wr()`。
+- 使用者正在輸入時不可重畫畫面（`typing()`、`pend`），中文輸入法才不會中斷。
+- 380px 寬不能左右捲動；淺色、深色都要能讀。
+- 圖片放 Firestore 是因為 Cloud Storage 要綁信用卡。
+- LINE、FB、IG 內建瀏覽器不能用 Google 登入，由 `loginPage()` 引導。
 
 ## 測試
-`python3 tests/test.py`：用假的 Firebase 跑登入、建立、交接、傳圖、月報，最後應印出 `ERR []`。
-`python3 tests/test_safety.py`：測草稿、同時編輯、留言、刪除權限、備份、登入提示，同樣應印出 `ERR []`。
-`python3 tests/test_flow.py [資料夾]`：測各平台小編、排主題、給客戶看的期限、同步製圖、退回說明、審稿與免審、PDF，同樣應印出 `ERR []`。
-`python3 tests/test_perf.py [匯出檔]`：測更新成效的解析、配對和防呆，同樣應印出 `ERR []`。
-`python3 tests/test_scope.py [資料夾]`：測合約、續約、換小編和查看範圍，同樣應印出 `ERR []`。
-它們測不到真正的 Google 登入和 Firestore 規則，這兩項要在正式網站上手動確認。
+`python3 tests/test_flow.py`、`python3 tests/test_csv.py`，最後都應印出 `ERR []`。只測試用模式，測不到 Google 登入和 Firestore 規則。
 
-## 現況與之後的方向
-- 目前是試用版。查看範圍見上面。只有主管能管理成員、新增或刪除顧客、管理合約、指定各平台小編與免審。
-- 試用期間只有主管能刪除貼文（規則和畫面都有擋），備份也只有主管看得到按鈕。備份是 JSON 檔，還沒有還原功能。
-- 範例資料在 `loadDemo()`，每筆都有 `demo: true`，全部虛構；`wipeDemo()` 連留言和圖片一起清掉。新增欄位時，範例也要補上。
-- 登入維持彈出視窗。網站在 github.io 時，整頁跳轉登入會被 Safari 擋，要搬到 Firebase Hosting 才適合改。
-- 已決定**先不做一鍵發文**。發布時複製文案、下載圖片，再到 Meta Business Suite 發。
-- 可能的下一步：輪到誰就通知（LINE 或 email）、給顧客的確認連結、自動備份。
-- GitHub Pages 不適合長期營運公司網站，正式使用時同一套檔案可搬到 Firebase Hosting。
+## 待負責人決定
+- 舊版曾決定「帳號數字只能靠匯出檔更新、不能手動填」，新版為了 IG 和追蹤總數開放「填寫數字」。要不要保留？
