@@ -1,5 +1,6 @@
 // 資料層：正式版用 Firestore，試用版用記憶體。兩邊介面相同。
 // sub(集合, 條件[], 收到資料, 出錯) → 取消函式；get / set / upd / del；now() 是伺服器時間
+// mod(路徑, 目前資料 → 要改的欄位)：先讀最新的再改，中間有別人改過會自動重來。wipe(路徑, 路徑[])：一次全部刪除。all(集合)：備份用，直接從伺服器讀
 window.Store = {
   mem() {
     const D = new Map, L = new Set;
@@ -15,6 +16,9 @@ window.Store = {
       async set(p, d) { D.set(p, copy(d)); fire(p); },
       async upd(p, d) { if (!D.has(p)) throw { code: 'not-found' }; D.set(p, { ...D.get(p), ...copy(d) }); fire(p); },
       async del(p) { D.delete(p); fire(p); },
+      async mod(p, fn) { const d = await this.get(p), c = fn(d); if (c) await this.upd(p, c); },
+      async wipe(p, L) { for (const x of [...L, p]) { D.delete(x); fire(x); } },
+      async all(c) { return this.list(c, []); },
       dump: D
     };
   },
@@ -28,10 +32,14 @@ window.Store = {
     const slow = p => Promise.race([p, new Promise((_, x) => setTimeout(() => x({ code: 'slow' }), 12000))]);
     return {
       now: () => FV.serverTimestamp(),
-      sub: (c, w, cb, er) => q(c, w).onSnapshot(s => cb(rows(s), s.metadata.fromCache), er),
+      // 要連同「伺服器確認過了」的通知一起收，否則內容和暫存相同時不會再通知，畫面會一直等
+      sub: (c, w, cb, er) => { let was; return q(c, w).onSnapshot({ includeMetadataChanges: true }, s => { const f = s.metadata.fromCache; if (was === f && !s.docChanges().length) return; was = f; cb(rows(s), f); }, er); },
       get: async p => { const s = await slow(db.doc(X(p)).get()); return s.exists ? ms(s.data(O)) : null; },
       list: async (c, w) => rows(await slow(q(c, w).get())),
-      set: (p, d) => slow(db.doc(X(p)).set(d)), upd: (p, d) => slow(db.doc(X(p)).update(d)), del: p => slow(db.doc(X(p)).delete())
+      set: (p, d) => slow(db.doc(X(p)).set(d)), upd: (p, d) => slow(db.doc(X(p)).update(d)), del: p => slow(db.doc(X(p)).delete()),
+      mod: (p, fn) => slow(db.runTransaction(async t => { const r = db.doc(X(p)), s = await t.get(r), c = fn(s.exists ? ms(s.data()) : null); if (c) t.update(r, c); })),
+      wipe: (p, L) => { const b = db.batch(); for (const x of [...L, p]) b.delete(db.doc(X(x))); return slow(b.commit()); },
+      all: async c => rows(await db.collection(X(c)).get({ source: 'server' }))
     };
   }
 };

@@ -6,14 +6,12 @@
 正式網址：https://henryyang819.github.io/social-workbench/
 
 ## 目前進度（接手先看）
-`new-platform` 分支是**已由負責人試用、確認過流程的版本**，但只在試用模式（`?demo`，資料在記憶體）測過。還沒完成：
+`new-platform` 分支的畫面和流程**已由負責人試用、確認過**。權限規則、Firebase 讀寫、草稿、同時修改、備份、瀏覽次數防呆都已完成，並在 Firebase 官方模擬器上用三種身分跑過完整流程。還沒完成：
 
-1. **寫新的 `firestore.rules`**（見「權限」）。舊規則不適用：角色、集合都不同。
-2. 用真正的 Firebase 走過一次登入和讀寫。`store.js` 的 Firestore 部分還沒對真的資料庫跑過。
-3. 從舊版帶回安全機制：未儲存草稿、兩人同時改同一欄的提醒、備份（舊版的 `keep()`、`clash()` 可參考）。
-4. 負責人確認後才合併到 `main`。**`main` 一更新，正式網站約兩分鐘後就換掉**，沒有他明確說「上線」不要合併。
+1. **上線**。負責人確認後才合併到 `main`。**`main` 一更新，正式網站約兩分鐘後就換掉**，沒有他明確說「上線」不要合併。
+2. 真正的 Google 登入和正式資料庫只能在上線後由負責人確認，模擬器測不到。
 
-上線步驟要一起說明：負責人到 Firebase 主控台「規則」貼上新規則、換回自己的 email、發布，再合併。
+上線步驟要一起說明：負責人到 Firebase 主控台「規則」貼上整份 `firestore.rules`、把 `owner@example.com` 換回自己的 email、發布，再合併。規則檔裡**保留了舊版規則**，所以先發布規則不會影響舊網站；舊網站確定不用後才能刪那一段。新平台一開始是空的，成員、顧客、合約要重新建立。要換回舊版，就把 `main` 還原成 `old-workbench` 的內容，規則不用動。
 
 ## 絕對不要做
 - 這是**公開**儲存庫。不可放入顧客資料、客戶的匯出檔、員工 email、密碼、服務帳戶金鑰。
@@ -40,9 +38,18 @@ Firebase 是 Spark 免費方案，SDK 12.15.0 compat，從 gstatic 載入。網�
 - `sentAt、okAt、copyAt、briefAt、imgAt、pubAt、stopAt`、`planlog.at`、留言的 `at` 必須等於 `request.time`，人不能自己填日期（負責人特別要求）。確認紀錄只有 admin 能取消。
 - `planlog` 和留言只能新增、不能改。
 - 合約的月份達到開始月後，`start`／`end` 不能改，只有「提前終止」（`end` 變小且同時寫入 `end0、stopWhy、stopAt、stopBy`）和取消終止例外。
-- 小編不能改貼文的 `owner`、`project`；美工只能改 `images、imgS、imgAt、imgSay、last`。
+- 小編不能改貼文的 `owner`、`project`；美工只能改 `images、imgS、imgAt、imgSay、last、src`（`src` 是參考或原始檔連結，負責人同意）。
 - 小編首次上傳貼文 CSV 時會寫專案的 `page、pageName`（防止傳錯粉專），只開放這兩個欄位。
 - 免費方案每天 5 萬次讀取，貼文只讀需要的月份（`months`、`want()`）。查詢只用等於和 `in`，不必另建索引。
+
+另外由規則把關：貼文階段只能照流程走；給顧客確認的內容（copy、brief、images）只有製作中能改；留言只有在整篇貼文刪除時才一起刪（`wipe`，同一批寫入）；負責人的成員資料別人不能動。改了規則要跑 `tests/firebase.sh`，並請負責人重新貼上發布。
+
+## 存檔的安全機制
+- **草稿**：打字時由 `note()`、`keepSay()`、`keepForm()` 記在 localStorage（`sp-draft|帳號|種類|編號|欄位`，30 天），存成功才刪。沒存成的由 `keepUI()` 顯示在頁面最上面（`#keep`）或視窗裡（`#dk`）。
+- **同時修改**：欄位經 `saveKey()` → `putField()`，表單經 `formPut()`，都用 `db.mod`（交易）先讀最新的再寫。資料庫的值和開始編輯時不同就丟出 `clash`，請使用者選，不直接覆蓋。新增可編輯的欄位要走這套，不要直接 `upd`。
+- 圖片清單和「完成其中一條線」用 `modPost()`，避免蓋掉同事剛存的。
+- **備份**：設定頁，只有 admin。JSON 檔，時間是毫秒，只含 `sp_` 資料，沒有還原功能。
+- `Store.fire` 的 `sub` 一定要 `includeMetadataChanges`，否則資料和暫存相同時收不到伺服器確認，畫面會停在讀取中。
 
 ## 資料（Firestore，實際名稱前面都有 `sp_`）
 | 集合 | 內容 |
@@ -77,7 +84,8 @@ Firebase 是 Spark 免費方案，SDK 12.15.0 compat，從 gstatic 載入。網�
 - 「Facebook 追蹤人數」是每天新增數，不是總數。
 - 瀏覽數＝觀看次數（自主＋加強推廣）；觀看數＝影片觀看 3 秒以上，只給影片。
 - 比對順序見 `matchUp()`：以前對過的、網址、內文相似度（7 天內）、同一天只有一篇、手動。
-- **已知風險**：舊版發現「進入粉專頁面的次數」匯出檔的圖表名稱也叫「瀏覽次數」，而新版只用圖表名稱區分，傳到這張圖會蓋掉總瀏覽數。上線前要加防呆。
+- 「進入粉專頁面的次數」匯出檔的圖表名稱也叫「瀏覽次數」，檔案本身分不出來。上傳時一定要選是哪一張，分開存成 `瀏覽次數`（總瀏覽）和 `進入粉專次數`；`vkind()` 再和已有的數字比對，可疑時要勾選「核對過了」才能更新。還沒拿到真正的粉專次數檔驗證。
+- **單篇貼文的數字只能由 CSV 更新**，不提供手動填。帳號整體數字（FB、IG）因為還沒找到適合的 CSV，先開放「填寫數字」（負責人的決定，之後可能再收回）。
 - IG 的檔案格式待負責人提供。
 
 ## 寫程式的規則
@@ -88,7 +96,7 @@ Firebase 是 Spark 免費方案，SDK 12.15.0 compat，從 gstatic 載入。網�
 - LINE、FB、IG 內建瀏覽器不能用 Google 登入，由 `loginPage()` 引導。
 
 ## 測試
-`python3 tests/test_flow.py`、`python3 tests/test_csv.py`，最後都應印出 `ERR []`。只測試用模式，測不到 Google 登入和 Firestore 規則。
+`python3 tests/test_flow.py`、`python3 tests/test_csv.py`：只測試用模式。
+`tests/firebase.sh`：在 Firebase 官方模擬器上跑 `test_rules.cjs`（權限，允許和拒絕都測）和 `test_fire.py`（多人同時操作的完整流程）。第一次會下載工具到 `~/.cache/sp-emulator`，需要 Java 21。
+最後都應印出 `ERR []`。真正的 Google 登入測不到。
 
-## 待負責人決定
-- 舊版曾決定「帳號數字只能靠匯出檔更新、不能手動填」，新版為了 IG 和追蹤總數開放「填寫數字」。要不要保留？
